@@ -463,7 +463,7 @@ async function autoFilm() {
     const G = imgs.filter(id => P.alive[id]?.found?.length && !P.alive[id].cars?.length); if (G.length) { guide = { L: G, i: 0 }; guideTo(0); }
   } catch (e) { toast('Không dựng được phim. ' + why(e)); } finally { busy(); }
 }
-const route = fs => { fs = [...fs]; if (fs.some(f => MODEL_EXT.test(f.name))) return importModel(fs); const im = fs.filter(f => IMAGE_EXT.test(f.name)), vd = fs.filter(f => VIDEO_EXT.test(f.name)); if (im.length || vd.length) return (async () => { if (im.length) await importImages(im); if (vd.length) await importVideos(vd); })(); const pj = fs.find(f => /\.json$/i.test(f.name)); if (pj) return openProject(pj); toast(fs.some(f => /\.(rvt|rfa|skp|dwg)$/i.test(f.name)) ? 'App không đọc trực tiếp file này. Hãy xuất sang IFC hoặc FBX rồi nhập lại.' : 'Định dạng chưa hỗ trợ. Dùng IFC, FBX, GLB, OBJ hoặc ảnh JPG, PNG, WebP.'); };
+const route = fs => { fs = [...fs]; if (fs.some(f => MODEL_EXT.test(f.name))) return importModel(fs); const im = fs.filter(f => IMAGE_EXT.test(f.name)), vd = fs.filter(f => VIDEO_EXT.test(f.name)); if (im.length || vd.length) return (async () => { if (im.length) await importImages(im); if (vd.length) await importVideos(vd); })(); const pj = fs.find(f => /\.json$/i.test(f.name)); if (pj) { HOST?.archOther?.(); return openProject(pj); } toast(fs.some(f => /\.(rvt|rfa|skp|dwg)$/i.test(f.name)) ? 'App không đọc trực tiếp file này. Hãy xuất sang IFC hoặc FBX rồi nhập lại.' : 'Định dạng chưa hỗ trợ. Dùng IFC, FBX, GLB, OBJ hoặc ảnh JPG, PNG, WebP.'); };
 const picker = (b, f, fn) => { if (b) $(b).onclick = () => $(f).click(); $(f).onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) fn(fs); }; };
 picker('bModel', 'fModel', route); picker('bImg', 'fImg', route); $('bFilm').onclick = $('wFilm').onclick = () => { if (!exporting) autoFilm(); }; $('bFilm').title = 'Tự xếp cảnh toàn, cảnh cận, chuyển cảnh và màu phim từ các ảnh đang có';
 picker(null, 'fFilm', async f => { if (!sample) P.clips = P.clips.filter(c => c.type !== 'image' || A.get(c.img)); await importImages(f); if (P.clips.some(c => A.get(c.img))) await autoFilm(); });
@@ -471,7 +471,7 @@ const tiny = b => { const [cv, g] = newCv(32, 18); g.drawImage(b, 0, 0, 32, 18);
 const samePic = (a, b) => { if (!a || !b || Math.abs(a.width / a.height / (b.width / b.height) - 1) > 0.01) return false; const x = tiny(a), y = tiny(b); let s = 0; for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s / x.length < 4; };
 picker(null, 'fStill', async f => { const c = P.clips[sel]; await busy('Đang thêm hình ảnh'); try { const id = await addImg(await dataURL(f[0]), f[0].name); const old = stillOf(c), same = old && samePic(A.get(old)?.bmp, A.get(id).bmp), cs = same ? P.clips.filter(x => x !== c && x.type === 'image' && x.img === old) : []; await wake([{ ...c, type: 'image', img: id }]);
     edit(() => { if (c.type === 'video') c.move = needOf(c)?.move || 'in'; c.type = 'image'; c.img = id; delete c.still; if (same) { for (const x of cs) x.img = id; if (P.alive?.[old]) P.alive[id] = P.alive[old]; } }); if (cs.length) toast(`Cùng một ảnh nên đã thay luôn ở ${cs.length} cảnh khác và giữ vùng cây đã khoanh.`); } catch { toast('Không đọc được ảnh này.'); } busy(); });
-picker(null, 'fOld', f => oldMarks(f[0])); picker(null, 'fClip', async f => { const c = P.clips[sel]; await busy('Đang thêm clip video'); try { const id = await addVideo(await dataURL(f[0]), f[0].name), d = c.dur; edit(() => fitVideo(c, id)); if (c.dur < d) toast(`Clip ngắn hơn dự kiến nên cảnh còn ${c.dur} giây thay vì ${d} giây.`); } catch (e) { toast('Không đọc được clip này. ' + why(e)); } busy(); }); picker('bOpen', 'fOpen', f => openProject(f[0]));
+picker(null, 'fOld', f => oldMarks(f[0])); picker(null, 'fClip', async f => { const c = P.clips[sel]; await busy('Đang thêm clip video'); try { const id = await addVideo(await dataURL(f[0]), f[0].name), d = c.dur; edit(() => fitVideo(c, id)); if (c.dur < d) toast(`Clip ngắn hơn dự kiến nên cảnh còn ${c.dur} giây thay vì ${d} giây.`); } catch (e) { toast('Không đọc được clip này. ' + why(e)); } busy(); }); picker('bOpen', 'fOpen', f => { HOST?.archOther?.(); openProject(f[0]); });
 picker(null, 'fMusic', async f => { try { const id = await addMusic(await dataURL(f[0]), f[0].name); pause(); edit(() => P.music = id); } catch { toast('Không đọc được file nhạc này.'); } });
 picker(null, 'fLogo', async f => { try { const id = await addImg(await dataURL(f[0]), f[0].name); edit(() => P.logo = id); } catch { toast('Không đọc được file logo này.'); } });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length && !exporting) route(e.dataTransfer.files); });
@@ -534,8 +534,16 @@ const fname = () => P.name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'video';
 async function download(blob, name) {
   if (HOST) return await HOST.saveFile(blob, name, /\.mp4$/i.test(name) ? 'video' : /\.json$/i.test(name) ? 'json' : 'any');
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-$('bSave').onclick = async () => { const use = new Set([P.logo, P.music, ...P.clips.flatMap(c => [c.img, c.still, ...(takes.get(c.uid) || [])])]), assets = {}; for (const [k, a] of A) if (use.has(k)) assets[k] = { src: a.src, name: a.name, music: !!a.buf, video: !!a.video }; const st0 = state(), to = await download(new Blob([JSON.stringify({ app: 'dung-video', v: 1, sample, P, assets, takes: [...takes], jobs: [...jobs].filter(([, j]) => j.id).map(([u, j]) => [u, { id: j.id, ep: j.ep }]) })], { type: 'application/json' }), fname() + '.json'); if (HOST) { if (!to) return toast('Chưa lưu dự án.'); HOST.setArchProject(to); } toast('Đã lưu dự án. File này không chứa mô hình 3D, hãy giữ file mô hình gốc để nhập lại khi mở.'); clean = st0; };
-if (HOST) { window.dvOpen = b => openProject(b); window.dvDirty = () => dirtyP(); }
+const projBlob = () => { const use = new Set([P.logo, P.music, ...P.clips.flatMap(c => [c.img, c.still, ...(takes.get(c.uid) || [])])]), assets = {}; for (const [k, a] of A) if (use.has(k)) assets[k] = { src: a.src, name: a.name, music: !!a.buf, video: !!a.video }; return new Blob([JSON.stringify({ app: 'dung-video', v: 1, sample, P, assets, takes: [...takes], jobs: [...jobs].filter(([, j]) => j.id).map(([u, j]) => [u, { id: j.id, ep: j.ep }]) })], { type: 'application/json' }); };
+$('bSave').onclick = async () => { const st0 = state(), to = await download(projBlob(), fname() + '.json'); if (HOST) { if (!to) return toast('Chưa lưu dự án.'); HOST.setArchProject(to); } toast('Đã lưu dự án. File này không chứa mô hình 3D, hãy giữ file mô hình gốc để nhập lại khi mở.'); clean = st0; };
+// Tab trong app thi công: app thi công lấy thẳng phim đang mở, xem trước từng khung hình và tự xuất khi cần
+if (HOST) {
+  window.dvOpen = b => openProject(b); window.dvDirty = () => dirtyP(); window.dvBlob = () => projBlob(); window.dvSaved = () => saved();
+  window.dvInfo = () => { const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)), [w, h] = dims(); return { n: P.clips.length, name: fname(), dur: Math.max(1, Math.round(total() * P.fps)) / P.fps, w, h, sig: JSON.stringify(P), busy: exporting, bad: !P.clips.length ? 'chưa có cảnh nào' : !hasModel && P.clips.some(c => c.type === 'model') ? `cần nhập lại file mô hình ${P.model.file}` : miss >= 0 ? `cảnh ${miss + 1} chưa có ảnh` : '' }; };
+  window.dvFrame = (g, w, h, t, run) => { const p0 = playing; playing = !!run; try { const q = g ? at(t) : null; syncVideo(q); if (g) { if (hasModel) E.resize(w, h); frame(g, w, h, t, modelFast); } } finally { playing = p0; } touch(); };
+  window.dvExport = say => exportVideo(say); window.dvCancel = () => { cancel = true; };
+  const b = $('bExport').cloneNode(false); b.id = 'bToSeq'; b.innerHTML = ic('film') + 'Đưa vào video trình tự'; b.title = 'Chèn phim đang mở vào video trình tự, không cần xuất rồi chọn lại file'; $('bExport').classList.remove('go'); $('bExport').after(b); b.onclick = () => HOST.archLive?.();
+}
 async function openProject(f) {
   await busy('Đang mở dự án'); try { const d = JSON.parse(await f.text()); if (d.app !== 'dung-video') throw new Error('Đây không phải file dự án của app.');
     for (const [k, a] of Object.entries(d.assets)) await (a.music ? addMusic : a.video ? addVideo : addImg)(a.src, a.name, k); pause(); leaveFree(); endMark(); forget(); P = d.P; takes.clear(); jobs.clear(); for (const [u, t] of d.takes || []) takes.set(u, t.filter(id => A.has(id))); sel = 0; T = 0; undo.length = 0; thumbs.clear(); sample = d.sample;
@@ -558,7 +566,8 @@ function videoFeeds() { // mỗi clip một luồng giải mã tuần tự, gồ
 }
 const uses = (i, t) => { const q = at(t); return q.i === i || (q.i === i + 1 && q.l < Math.min(q.c.fade, q.c.dur)); };
 let cancel = false; $('bC').onclick = () => { cancel = true; };
-async function exportVideo() {
+async function exportVideo(say) { // say: app thi công gọi, trả về file thay vì hỏi nơi lưu
+  let made = null;
   if (!P.clips.length) return toast('Chưa có cảnh nào để xuất.'); if (needModel()) return; const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)); if (miss >= 0) { sel = miss; tab = 'scene'; seek(startOf(miss) + 1); panel(); mark(); return toast(`Cảnh ${miss + 1} chưa có ảnh. Hãy chọn ảnh hoặc xoá cảnh này rồi xuất lại.`); }
   if (!window.VideoEncoder) return toast('Trình duyệt này không xuất được video. Hãy mở app bằng Chrome hoặc Edge bản mới.');
   pause(); leaveFree(); endMark(); exporting = true; cancel = false; const [w, h] = dims(), D = total(), n = Math.max(1, Math.round(D * P.fps)), bitrate = Math.round(w * h * P.fps * 0.16 * (h * w > 4e6 ? 0.7 : 1)); await busy('Đang xuất video', 'Chuẩn bị…'); $('bC').hidden = false; let out, feeds;
@@ -571,14 +580,14 @@ async function exportVideo() {
     if (hasModel) { E.shadowSize(4096, 2048); E.resize(w, h); } const t0 = performance.now(), md = modelFor(P.quality); feeds = videoFeeds();
     for (let i = 0; i < n; i++) {
       if (cancel) { await out.cancel(); throw 0; } await feeds.load(i / P.fps); frame(g, w, h, i / P.fps, md); await vsrc.add(i / P.fps, 1 / P.fps); $('bP').value = (i + 1) / n;
-      if (i % 3 === 0) { const s = (performance.now() - t0) / 1000, r = s / (i + 1) * (n - i - 1); $('bS').textContent = `Khung hình ${i + 1} / ${n}` + (s > 2 ? `, còn khoảng ${r > 90 ? Math.ceil(r / 60) + ' phút' : Math.ceil(r) + ' giây'}` : ''); } await tick();
+      if (i % 3 === 0) { const s = (performance.now() - t0) / 1000, r = s / (i + 1) * (n - i - 1); $('bS').textContent = `Khung hình ${i + 1} / ${n}` + (s > 2 ? `, còn khoảng ${r > 90 ? Math.ceil(r / 60) + ' phút' : Math.ceil(r) + ' giây'}` : ''); say?.($('bS').textContent, (i + 1) / n); } await tick();
     }
-    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; const to = await download(blob, fname() + '.mp4');
+    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; if (say) { made = blob; throw 1; } const to = await download(blob, fname() + '.mp4');
     if (HOST) { if (to) { HOST.setArchVideo(to, n / P.fps, w, h); toast(`Đã lưu video và điền vào mục 2 của tab Video trình tự.`); } else toast('Chưa lưu video. Bấm Xuất MP4 để xuất lại.'); } else toast(`Đã xuất ${fname()}.mp4 (${blob.size < 1e6 ? Math.ceil(blob.size / 1e3) + " KB" : (blob.size / 1e6).toFixed(1) + " MB"}, ${w}×${h}).` + (noAudio ? ' Trình duyệt không mã hoá được âm thanh nên video không có nhạc.' : codec === 'avc' ? '' : ` Mã hoá ${codec.toUpperCase()}: máy này không hỗ trợ H.264.`));
-  } catch (e) { if (e !== 0) { console.error(e); try { await out?.cancel(); } catch { } } toast(e === 0 ? 'Đã huỷ xuất video.' : 'Xuất video bị lỗi. ' + why(e)); }
-  await feeds?.close().catch(() => { }); if (lite && hasModel) E.shadowSize(2048, 1024); exporting = false; busy(); touch();
+  } catch (e) { if (e === 1) { } else { if (say) made = e === 0 ? 0 : String(why(e)); if (e !== 0) { console.error(e); try { await out?.cancel(); } catch { } } toast(e === 0 ? 'Đã huỷ xuất video.' : 'Xuất video bị lỗi. ' + why(e)); } }
+  await feeds?.close().catch(() => { }); if (lite && hasModel) E.shadowSize(2048, 1024); exporting = false; busy(); touch(); return made;
 }
-$('bExport').onclick = exportVideo;
+$('bExport').onclick = () => exportVideo();
 
 addEventListener('keydown', e => { if (exporting || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('bUndo').click(); } if (e.code === 'Space') { e.preventDefault(); if (e.target.tagName === 'BUTTON') e.target.blur(); $('bPlay').click(); } if (e.key === 'Escape') endMark(); if (e.key === 'Delete') $('del').click(); if (e.key === 'ArrowLeft' && e.target.type !== 'range') seek(T - 1 / P.fps); if (e.key === 'ArrowRight' && e.target.type !== 'range') seek(T + 1 / P.fps); });
 addEventListener('beforeunload', e => { if (dirtyP()) e.preventDefault(); }); addEventListener('resize', timeline);
