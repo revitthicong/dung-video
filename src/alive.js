@@ -18,12 +18,12 @@ vec2 spin(vec2 u, vec4 w, float a){ if(w.z <= 0.) return u; vec2 e = (u-w.xy)/w.
 void main(){
   vec2 st = R.zw/out_, uv = R.xy + v*R.zw; float lod = log2(max(st.x/px.x, st.y/px.y)); vec4 m = on > .5 ? texture(M, uv) : vec4(0.); vec2 s = vec2(0.), sz = vec2(2000., 2000.*px.x/px.y);
   if(tint > .5){ vec3 c = textureLod(I, uv, max(lod,0.)).rgb; c = mix(c, vec3(.35,.45,1.), m.r*.5); c = mix(c, vec3(1.,.25,.1), m.g*.7); c = mix(c, vec3(1.,.8,.1), m.a*.55); if(on > .5) c = mix(c, vec3(.75,.3,1.), max(texture(N, uv).r, texture(N, uv).g)*.55); o = vec4(c,1.); return; }
-  if(m.g > .004){ vec2 u = uv*sz; s = vec2(n(vec3(u/150., t*.6))*7. + n(vec3(u/26., t*1.7+9.))*2.6, n(vec3(u/60.+40., t*1.1))*2.4 + n(vec3(u/26.+80., t*1.7))*1.4)*smoothstep(0., .35, m.g)*k/sz; s *= smoothstep(.2, .6, texture(M, uv+s).g); }
+  if(m.g > .004){ vec2 u = uv*sz; s = vec2(n(vec3(u/190., t*.55))*2.4 + n(vec3(u/42., t*1.3+9.))*.7, n(vec3(u/110.+40., t*.8))*.8 + n(vec3(u/42.+80., t*1.3))*.4)*smoothstep(0., .35, m.g)*k/sz; s *= smoothstep(.2, .6, texture(M, uv+s).g); }
   vec2 q0 = uv + s; vec3 c;
   if(ss > .5) c = (pic(q0+st*vec2(-.125,-.375),lod)+pic(q0+st*vec2(.375,-.125),lod)+pic(q0+st*vec2(.125,.375),lod)+pic(q0+st*vec2(-.375,.125),lod))*.25; else c = pic(q0, lod);
   c = clamp(c + (c - textureLod(I, q0, max(lod,0.)+1.2).rgb)*.4*(1.-smoothstep(-.7, .1, lod)), 0., 1.); // bù nét khi phóng to
   if(m.b > .002) c = mix(c, texture(Q, q0).rgb, m.b);
-  float sh = 0.; if(on > .5 && kT.x > 0.){ vec2 u = uv*sz, w = vec2(n(vec3(u/170.+7., t*.6))*6. + n(vec3(u/34., t*1.5+3.))*2.6, n(vec3(u/90.+60., t*.8))*2.6 + n(vec3(u/34.+50., t*1.5))*1.3)*k/sz; float s0 = texture(N, uv).r; sh = texture(N, uv+w).r; c = min(vec3(1.), c*mix(vec3(1.), (1.-kT*sh)/(1.-kT*s0), 1.-m.g)); }
+  float sh = 0.; if(on > .5 && kT.x > 0.){ vec2 u = uv*sz, w = vec2(n(vec3(u/190.+7., t*.55))*2.4 + n(vec3(u/48., t*1.3+3.))*.8, n(vec3(u/120.+60., t*.8))*.9 + n(vec3(u/48.+50., t*1.3))*.4)*k/sz; float s0 = texture(N, uv).r; sh = texture(N, uv+w).r; c = min(vec3(1.), c*mix(vec3(1.), (1.-kT*sh)/(1.-kT*s0), 1.-m.g)); }
   for(int i = 0; i < NC; i++){ if(cS[i].x <= 0.) break; vec2 u = cM[i].xy + (uv-cM[i].zw)/cS[i].x; if(u.x < cB[i].x || u.y < cB[i].y || u.x > cB[i].z || u.y > cB[i].w) continue;
     if(abs(texelFetch(Q, ivec2(u*vec2(textureSize(Q,0))), 0).a*255. - cS[i].z) > 1.) continue; float al = texture(M, u).a*(1.-m.g), sd = texture(N, u).g*(1.-m.g);
     if(sd > .004) c *= 1.-sd*(1.-sh*.85)*vec3(1.03,1.,.94); // bóng xe phủ lên mặt đường, trong bóng cây thì gần như không thấy thêm
