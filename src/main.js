@@ -4,7 +4,8 @@ import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
 import { FILM, prompt } from './film.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
-import { sketch, pair } from './folders.js';
+import { sketch, pair, alike } from './folders.js';
+import { scan } from './auto.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
 
@@ -20,7 +21,7 @@ const ICON = {
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3', open: 'M3 19V6h6l2 2h8v3M3 19l3-8h16l-3 8z', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', shot: 'M4 7h4l1.5-2h5L16 7h4v12H4zM12 16a3 3 0 100-6 3 3 0 000 6', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 10h4M4 14h4M16 10h4M16 14h4', play: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', plus: 'M12 5v14M5 12h14', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', pin: 'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', brush: 'M4 20c0-3 1-5 4-5 2 0 3 3 0 4.500-1 .5-3 .5-4 .5zM10 14L20 4M11 16l9-12', music: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0M20 16a3 3 0 11-6 0 3 3 0 016 0', wand: 'M4 20L15 9M17 3v4M15 5h4M20 11v3M18.500 12.500h3M9 4v2M8 5h2',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-for (const [id, i, t] of [['bModel', 'cube', 'Nhập mô hình'], ['bImg', 'image', 'Thêm ảnh, clip'], ['bFilm', 'film', 'Dựng phim'], ['wFilm', 'film', 'Nhập ảnh, tự dựng thành phim'], ['bUndo', 'undo', ''], ['bOpen', 'open', 'Mở'], ['bSave', 'save', 'Lưu'], ['bShot', 'shot', 'Lưu ảnh'], ['bExport', 'film', 'Xuất MP4'], ['bPlay', 'play', ''], ['addScene', 'plus', 'Cảnh mô hình'], ['dup', 'copy', 'Nhân đôi'], ['left', 'left', ''], ['right', 'right', ''], ['del', 'del', 'Xoá cảnh'], ['wImg', 'image', 'Thêm ảnh hoặc clip'], ['wModel', 'cube', 'Nhập mô hình 3D'], ['wOpen', 'open', 'Mở dự án đã lưu'], ['wSample', 'play', 'Xem thử nhà mẫu 3D'], ['useView', 'pin', 'Dùng góc này cho cảnh'], ['mkDone', 'check', 'Xong, xem thử'], ['bFd', 'folder', 'Thư mục ảnh'], ['wFd', 'folder', 'Lấy ảnh từ 2 thư mục'], ['fdX', 'close', 'Đóng']]) $(id).innerHTML = ic(i) + t;
+for (const [id, i, t] of [['bModel', 'cube', 'Nhập mô hình'], ['bImg', 'image', 'Thêm ảnh, clip'], ['bFilm', 'film', 'Dựng phim'], ['wFilm', 'film', 'Nhập ảnh, tự dựng thành phim'], ['bUndo', 'undo', ''], ['bOpen', 'open', 'Mở'], ['bSave', 'save', 'Lưu'], ['bShot', 'shot', 'Lưu ảnh'], ['bExport', 'film', 'Xuất MP4'], ['bPlay', 'play', ''], ['addScene', 'plus', 'Cảnh mô hình'], ['dup', 'copy', 'Nhân đôi'], ['left', 'left', ''], ['right', 'right', ''], ['del', 'del', 'Xoá cảnh'], ['wImg', 'image', 'Thêm ảnh hoặc clip'], ['wModel', 'cube', 'Nhập mô hình 3D'], ['wOpen', 'open', 'Mở dự án đã lưu'], ['wSample', 'play', 'Xem thử nhà mẫu 3D'], ['useView', 'pin', 'Dùng góc này cho cảnh'], ['mkDone', 'check', 'Xong, xem thử'], ['mkNext', 'right', 'Ảnh tiếp'], ['bFd', 'folder', 'Thư mục ảnh'], ['wFd', 'folder', 'Lấy ảnh từ 2 thư mục'], ['fdX', 'close', 'Đóng']]) $(id).innerHTML = ic(i) + t;
 $('fModel').accept = '.ifc,.fbx,.glb,.gltf,.bin,.obj,.mtl,.jpg,.jpeg,.png,.webp';
 
 /* ---------- trạng thái ---------- */
@@ -126,21 +127,24 @@ function frame(g, W, H, t, model) {
 const fadeCv = document.createElement('canvas'), fg = fadeCv.getContext('2d');
 
 /* ---------- khoanh tán cây ---------- */
-let carOpen = null, marking = false, ring = null, loopP = null, carP = null, bodyP = null, tip = null; // marking = 'tree' | 'car'; ring = vòng đang kéo; loopP = nét đang vẽ quanh xe; carP = xe chờ kéo hướng chạy
+let carOpen = null, marking = false, ring = null, loopP = null, carP = null, bodyP = null, tip = null, auto1 = false; // marking = 'tree' | 'car'; ring = vòng đang kéo; loopP = nét đang vẽ quanh xe; carP = xe chờ kéo hướng chạy
 function markBox() { const b = A.get(P.clips[sel]?.img)?.bmp; if (!b) return null; const s = Math.min(stage.width / b.width, stage.height / b.height), w = b.width * s, h = b.height * s; return { b, w, h, x: (stage.width - w) / 2, y: (stage.height - h) / 2 }; }
 function drawMark() {
   const m = markBox(), c = P.clips[sel]; if (!m) return endMark(); sg.globalAlpha = 1; sg.fillStyle = '#000'; sg.fillRect(0, 0, stage.width, stage.height); sg.drawImage(m.b, m.x, m.y, m.w, m.h); { const W = Math.round(m.w), H = Math.round(m.h), o = paint(m.b, marksOf(c), 0, 0, W, H, 0, 0, W, H, { tint: true }); if (o) sg.drawImage(o, m.x, m.y); }
   for (const [t, col] of [...(marksOf(c).trees || []).map(t => [t, '#fff']), ...(ring ? [[ring, '#ffd23f']] : [])]) { sg.beginPath(); sg.arc(m.x + t[0] * m.w, m.y + t[1] * m.h, t[2] * m.w, 0, 7); for (const [w, k] of [[4, '#0008'], [2, col]]) { sg.lineWidth = w; sg.strokeStyle = k; sg.stroke(); } }
   const line = (P, col, close) => { sg.beginPath(); P.forEach(([x, y], i) => sg[i ? 'lineTo' : 'moveTo'](m.x + x * m.w, m.y + y * m.h)); if (close) sg.closePath(); for (const [w, k] of [[4, '#0008'], [2, col]]) { sg.lineWidth = w; sg.strokeStyle = k; sg.stroke(); } };
   const arrow = (P, to, col) => { const [x, y] = mid(P), a = Math.atan2((to[1] - y) * m.h, (to[0] - x) * m.w), h = t => [to[0] - 12 * Math.cos(a + t) / m.w, to[1] - 12 * Math.sin(a + t) / m.h]; line([[x, y], to], col); line([h(.5), to, h(-.5)], col); };
-  for (const k of marksOf(c).cars || []) { line(k.p, '#fff', true); if (k.b) line(k.b, '#5fe08a', true); arrow(k.p, k.to, '#fff'); } for (const p of marksOf(c).shades || []) line(p, '#d9a5ff', true); if (loopP) line(loopP, '#ffd23f'); if (carP) { line(carP, '#ffd23f', true); if (bodyP) line(bodyP, '#5fe08a', true); if (tip) arrow(carP, tip, '#ffd23f'); }
+  for (const f of free1()) if (f.p !== carP) line(f.p, '#ffd23f', true); for (const k of marksOf(c).cars || []) { line(k.p, '#fff', true); if (k.b) line(k.b, '#5fe08a', true); arrow(k.p, k.to, '#fff'); } for (const p of marksOf(c).shades || []) line(p, '#d9a5ff', true); if (loopP) line(loopP, '#ffd23f'); if (carP) { line(carP, '#ffd23f', true); if (bodyP) line(bodyP, '#5fe08a', true); if (tip) arrow(carP, tip, '#ffd23f'); }
 }
 const mid = P => { const X = P.map(p => p[0]), Y = P.map(p => p[1]); return [(Math.min(...X) + Math.max(...X)) / 2, (Math.min(...Y) + Math.max(...Y)) / 2]; };
-const mkText = () => { $('mkT').textContent = marking === 'tree' ? 'Bấm giữa tán cây rồi kéo ra mép. Bấm vào vòng cũ để xoá.' : marking === 'shade' ? 'Vẽ một vòng quanh bóng cây dưới đất. Bấm vào vòng cũ để xoá.' : bodyP ? 'Bước 3: kéo chuột từ xe tới nơi xe sẽ chạy đến.' : carP ? 'Bước 2: vẽ sát quanh thân xe, không lấy bóng.' : 'Bước 1: vẽ một vòng rộng quanh xe và bóng xe. Bấm vào xe cũ để xoá.'; };
+const mkText = () => { $('mkT').textContent = marking === 'tree' ? 'Bấm giữa tán cây rồi kéo ra mép. Bấm vào vòng cũ để xoá.' : marking === 'shade' ? 'Vẽ một vòng quanh bóng cây dưới đất. Bấm vào vòng cũ để xoá.' : bodyP ? 'Kéo chuột từ xe tới nơi xe sẽ chạy đến.' : carP ? 'Bước 2: vẽ sát quanh thân xe, không lấy bóng.' : free1().length ? `${guide ? `Ảnh ${guide.i + 1}/${guide.L.length}. ` : ''}Kéo từ xe (viền vàng) dọc theo đường tới nơi xe sẽ đến. Xe đỗ thì bỏ qua.` : guide ? `Ảnh ${guide.i + 1}/${guide.L.length}. Đã xong các xe trong ảnh này.` : 'Vẽ một vòng rộng quanh xe và bóng xe. Bấm vào xe cũ để xoá.'; $('mkNext').hidden = !guide || guide.i >= guide.L.length - 1; };
+const free1 = () => marking === 'car' ? (marksOf(P.clips[sel]).found || []).filter(f => !(marksOf(P.clips[sel]).cars || []).some(k => inCar(k.p, ...mid(f.b)) || inCar(f.p, ...mid(k.b || k.p)))) : []; // xe app tự khoanh mà chưa cho chạy
+let guide = null; // đang dẫn qua từng ảnh có xe
+function guideTo(i) { const G = guide; sel = Math.max(0, P.clips.findIndex(c => c.img === G.L[i])); seek(startOf(sel) + .1); panel(); timeline(); startMark('car'); guide = { L: G.L, i }; mkText(); }
 const startMark = k => { endMark(); pause(); leaveFree(); marking = k; mkText(); ctl.enabled = false; stage.style.cursor = 'crosshair'; $('mkbar').hidden = false; touch(); };
-function endMark() { if (!marking) return; marking = false; ring = loopP = carP = bodyP = tip = null; ctl.enabled = true; stage.style.cursor = ''; $('mkbar').hidden = true; touch(); }
+function endMark() { if (!marking) return; marking = false; guide = null; $('mkNext').hidden = true; ring = loopP = carP = bodyP = tip = null; ctl.enabled = true; stage.style.cursor = ''; $('mkbar').hidden = true; touch(); }
 function markAt(e) { const m = markBox(), b = $('stage').getBoundingClientRect(); return m && [((e.clientX - b.left) / b.width * stage.width - m.x) / m.w, ((e.clientY - b.top) / b.height * stage.height - m.y) / m.h, m.h / m.w]; }
-function markDown(e) { const q = markAt(e); if (!q || q[0] < 0 || q[0] > 1 || q[1] < 0 || q[1] > 1) return; if (marking === 'tree') ring = [q[0], q[1], 0]; else if (bodyP) tip = [q[0], q[1]]; else loopP = [[q[0], q[1]]]; touch(); stage.setPointerCapture(e.pointerId); }
+function markDown(e) { const q = markAt(e); if (!q || q[0] < 0 || q[0] > 1 || q[1] < 0 || q[1] > 1) return; if (marking === 'tree') ring = [q[0], q[1], 0]; else if (bodyP) tip = [q[0], q[1]]; else if (marking === 'car' && free1().some(f => inCar(f.p, q[0], q[1]))) { const f = free1().find(f => inCar(f.p, q[0], q[1])); carP = f.p; bodyP = f.b; tip = [q[0], q[1]]; auto1 = true; } else loopP = [[q[0], q[1]]]; touch(); stage.setPointerCapture(e.pointerId); }
 function markMove(e) { if (!ring && !loopP && !tip) return; const q = markAt(e); if (!ring) { if (tip) tip = [q[0], q[1]]; else if (Math.hypot(q[0] - loopP.at(-1)[0], q[1] - loopP.at(-1)[1]) > .002) loopP.push([Math.min(1, Math.max(0, q[0])), Math.min(1, Math.max(0, q[1]))]); return touch(); } ring[2] = Math.min(0.3, Math.hypot(q[0] - ring[0], (q[1] - ring[1]) * q[2])); touch(); }
 function markCar() {
   const c = P.clips[sel], old = marksOf(c).cars || [], R = v => Math.round(v * 1e4) / 1e4, put = cars => edit(() => { ((P.alive ||= {})[c.img] ||= {}).cars = cars; });
@@ -150,9 +154,10 @@ function markCar() {
     if (carP) { if (!big) { touch(); return toast('Vẽ một vòng kín sát quanh thân xe.'); } bodyP = P1; mkText(); return touch(); }
     if (!big) { const i = old.findLastIndex(k => inCar(k.p, X[0], Y[0])); touch(); return i >= 0 ? put(old.filter((_, j) => j !== i)) : toast('Giữ chuột và vẽ một vòng kín quanh xe.'); }
     if (old.length >= 6) { touch(); return toast('Mỗi ảnh cho chạy tối đa 6 xe.'); } carP = P1; mkText(); return touch(); }
-  const [x, y] = mid(carP), to = tip, p = carP, b = bodyP; tip = null; if (Math.hypot(to[0] - x, to[1] - y) < .02) { touch(); return toast('Kéo xa hơn một chút theo hướng con đường.'); }
-  carP = bodyP = null; mkText(); const hz = horizon(markBox().b), s = hz == null || y - hz < .02 ? 1 : Math.min(3, Math.max(.3, (to[1] - hz) / (y - hz))); put([...old, { p, b, to: to.map(R), s: Math.round(s * 100) / 100, sec: Math.max(3, Math.round(c.dur)), back: 0 }]);
+  const [x, y] = mid(carP), to = tip, p = carP, b = bodyP; tip = null; if (Math.hypot(to[0] - x, to[1] - y) < .02) { if (auto1) carP = bodyP = null; auto1 = false; touch(); return toast('Kéo xa hơn một chút theo hướng con đường.'); }
+  if (old.length >= 6) { carP = bodyP = null; touch(); return toast('Mỗi ảnh cho chạy tối đa 6 xe.'); } auto1 = false; carP = bodyP = null; const hz = horizon(markBox().b), s = hz == null || y - hz < .02 ? 1 : Math.min(3, Math.max(.3, (to[1] - hz) / (y - hz))); put([...old, { p, b, to: to.map(R), s: Math.round(s * 100) / 100, sec: secOf(b, [x, y], to, s, markBox()), back: 0 }]); mkText();
 }
+const secOf = (b, a, to, s, m) => { const X = b.map(p => p[0] * m.w), Y = b.map(p => p[1] * m.h), len = Math.max(Math.max(...X) - Math.min(...X), Math.max(...Y) - Math.min(...Y)), go = Math.hypot((to[0] - a[0]) * m.w, (to[1] - a[1]) * m.h) / len / Math.sqrt(s); return Math.min(12, Math.max(2.5, Math.round(go / 1.5 * 2) / 2)); }; // chừng 25 km/giờ, tính theo chiều dài xe
 function markUp(e) {
   if (loopP || tip) return markCar(); if (!ring) return; const c = P.clips[sel], k = markAt(e)[2], [x, y, r] = ring, old = marksOf(c).trees || [], hit = old.findLastIndex(t => Math.hypot(t[0] - x, (t[1] - y) * k) < t[2]); ring = null; const R = v => Math.round(v * 1e4) / 1e4;
   if (r < 0.006 && hit < 0) { touch(); return toast('Bấm vào giữa tán cây, giữ chuột và kéo ra tới mép tán.'); }
@@ -161,6 +166,16 @@ function markUp(e) {
 const wake = async cs => { // tìm vùng trời trước để lúc phát không bị khựng
   const bs = [...new Set(cs.filter(c => c.live && c.type === 'image').map(c => A.get(c.img)?.bmp).filter(Boolean))]; for (const [i, b] of bs.entries()) { await busy('Đang tìm vùng trời', bs.length > 1 ? `Ảnh ${i + 1} / ${bs.length}` : ''); skyShare(b); }
 };
+
+const autoMarks = async (ids, force) => { // tự tìm cây, bóng cây, xe. Ảnh đã khoanh thì giữ nguyên
+  const L = ids.filter(id => A.get(id)?.bmp && (force || !(P.alive?.[id]?.trees?.length || P.alive?.[id]?.cars?.length || P.alive?.[id]?.auto))), o = {}; let fail = ''; for (const [i, id] of L.entries()) { await busy('Đang tìm cây và xe', `Ảnh ${i + 1} / ${L.length}`); const m = await scan(A.get(id).bmp); fail ||= m.fail; o[id] = { ...(P.alive?.[id] || {}), trees: m.trees, shades: m.shades, found: m.found, auto: 1 }; } return { o, fail };
+};
+async function oldMarks(f) { // chép vùng đã khoanh từ dự án cũ sang các ảnh giống hệt
+  await busy('Đang đọc dự án cũ'); try { const d = JSON.parse(await f.text()); if (d.app !== 'dung-video') throw new Error('Đây không phải file dự án của app.'); const o = {}, sk = {}, best = {}, mine = [...new Set(P.clips.filter(c => c.type === 'image' && A.get(c.img)?.bmp).map(c => c.img))];
+    for (const [id, m] of Object.entries(d.P.alive || {})) { const a = d.assets[id]; if (!a?.src || a.video || a.music || !(m.trees?.length || m.cars?.length || m.shades?.length)) continue; const b = await createImageBitmap(await (await fetch(a.src)).blob()); const k = sketch(b); for (const x of mine) { const v = Math.abs(A.get(x).bmp.width / A.get(x).bmp.height / (b.width / b.height) - 1) < .02 ? alike(sk[x] ||= sketch(A.get(x).bmp), k) : 0; if (v > .8 && v > (best[x] || 0)) { best[x] = v; o[x] = structuredClone(m); } } b.close(); }
+    const n = Object.keys(o).length; if (n) { edit(() => { P.alive = { ...P.alive, ...o }; for (const c of P.clips) if (o[c.img] && c.type === 'image') c.live = true; }); await wake(P.clips); } toast(n ? `Đã lấy vùng cây, bóng và xe cho ${n} / ${mine.length} ảnh từ dự án cũ.` : 'Không có ảnh nào giống ảnh trong dự án cũ.');
+  } catch (e) { toast('Không lấy được. ' + why(e)); } busy();
+}
 
 /* ---------- khung xem ---------- */
 const stage = $('stage'), sg = stage.getContext('2d'), fcam = new THREE.PerspectiveCamera(), ctl = new OrbitControls(fcam, stage);
@@ -188,7 +203,7 @@ stage.addEventListener('pointerup', e => {
   matSel = s?.key || null; panel(); document.querySelector('.mat.on')?.scrollIntoView({ block: 'nearest' }); touch();
 });
 const freeView = () => ({ p: fcam.position.toArray(), t: ctl.target.toArray() });
-$('exitFree').onclick = leaveFree; $('mkDone').onclick = () => { endMark(); play(); };
+$('exitFree').onclick = leaveFree; $('mkDone').onclick = () => { const g = guide; endMark(); if (g) seek(0); play(); }; $('mkNext').onclick = () => guide && guideTo(guide.i + 1);
 $('useView').onclick = () => { const v = freeView(), c = P.clips[sel]; if (c?.type !== 'model') return; edit(() => { if (c.move === 'path') (c.views ||= [c.view]).push(v); else c.view = v; }); if (c.move === 'path') toast(`Đã thêm góc nhìn ${c.views.length}. Xoay tiếp để thêm góc nữa.`); else { leaveFree(); seek(startOf(sel) + c.dur * 0.5); } };
 
 function seek(t) { endMark(); T = Math.min(Math.max(0, t), total()); if (free) leaveFree(); touch(); head(); if (playing) { stopMusic(); startMusic(); } }
@@ -265,7 +280,7 @@ function mediaPanel(c) {
   if (c.type === 'image' && A.get(c.img)?.bmp) {
     if (!c.live) h += `<button id="sgOn" class="go">${ic('leaf')}Làm sống ảnh</button><p>Mây trôi, lá cây lay và xe chạy ngay trên ảnh, công trình giữ nguyên. Không cần AI, không tốn tín dụng.</p>`;
     else { const m = marksOf(c), n = m.trees?.length || 0, sk = skyShare(A.get(c.img).bmp) > 0.005;
-      h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
+      h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<button id="sgAuto">${ic('reload')}Tự tìm lại cây và xe</button><button id="sgOld">${ic('open')}Lấy vùng từ dự án cũ</button><div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
     h += '<hr>';
   }
   if (s && !s.ai) h += '<p>Cảnh này nên giữ ảnh tĩnh để chi tiết đúng thiết kế.</p>';
@@ -369,6 +384,7 @@ $('panel').addEventListener('click', e => {
     edit(() => { for (const x of cs) { x.live = true; if (x !== c) x.liveK = c.liveK; } }); if (b.id === 'sgOn') paint(A.get(c.img).bmp, marksOf(c), 0, 0, 64, 36, 0, 0, 64, 36);
     toast(broken() ? 'Máy này không chạy được hiệu ứng, ảnh vẫn đứng yên.' : b.id === 'sgAll' ? `Đã bật cho ${cs.length} cảnh. Mỗi ảnh chỉ cần khoanh cây một lần.` : 'Đã bật. Bấm phát để xem, và khoanh tán cây nếu ảnh có cây.');
   })();
+  if (b.id === 'sgOld') $('fOld').click(); if (b.id === 'sgAuto') (async () => { endMark(); try { const { o, fail } = await autoMarks([c.img], true); edit(() => { P.alive = { ...P.alive, ...o }; }); const m = o[c.img]; toast(`Tìm được ${m.trees.length} tán cây, ${m.shades.length} bóng cây và ${m.found.length} xe.` + (fail ? ' Bộ nhận diện xe không chạy được trên máy này.' : '')); } catch (e) { toast('Không tìm được. ' + why(e)); } busy(); })();
   if (b.id === 'sgOff') { endMark(); edit(() => { c.live = false; }); } if (b.id === 'sgMk') marking === 'tree' ? endMark() : startMark('tree'); if (b.id === 'sgSh') marking === 'shade' ? endMark() : startMark('shade'); if (b.id === 'sgCar') marking === 'car' ? endMark() : startMark('car');
   if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
   if (b.id === 'goF') (async () => {
@@ -441,9 +457,10 @@ async function autoFilm() {
       cs.push({ ...base, img, from: [.5, .5, 1], to, dur: i ? 6 : 7, title: i ? '' : name, sub: i ? '' : sub });
       if (i < 2 || i < imgs.length - 1) { const s = i % 2 ? -.03 : .03; cs.push({ ...base, img, from: inside(x - s, y, .66), to: inside(x + s, y, .56), dur: i % 3 === 2 ? 5 : 4 }); }
     });
-    const end = cs[0]; cs.push(...P.clips.filter(c => c.type !== 'image'), { ...base, img: imgs[0], from: end.to, to: [.5, .5, 1], dur: 7, title: name, sub, style: 'center' }); await wake(cs);
-    edit(() => { if (name) P.name = name; P.clips = cs; P.clips[0].fade = 0; P.grade = .6; sel = 0; tab = 'scene'; }); seek(1);
-    toast(`Đã dựng ${cs.length} cảnh, dài ${Math.round(total())} giây, từ ${imgs.length} ảnh. Mây đã động. Muốn cây lay và xe chạy, khoanh ở mục Làm sống ảnh.`);
+    const end = cs[0]; cs.push(...P.clips.filter(c => c.type !== 'image'), { ...base, img: imgs[0], from: end.to, to: [.5, .5, 1], dur: 7, title: name, sub, style: 'center' }); await wake(cs); const { o: mk, fail } = await autoMarks(imgs);
+    edit(() => { if (name) P.name = name; P.clips = cs; P.alive = { ...P.alive, ...mk }; P.clips[0].fade = 0; P.grade = .6; sel = 0; tab = 'scene'; }); seek(1);
+    toast(`Đã dựng ${cs.length} cảnh, dài ${Math.round(total())} giây, từ ${imgs.length} ảnh. Mây và cây đã động.${fail ? ' Bộ nhận diện xe không chạy được, hãy khoanh xe ở mục Làm sống ảnh.' : ''}`);
+    const G = imgs.filter(id => P.alive[id]?.found?.length && !P.alive[id].cars?.length); if (G.length) { guide = { L: G, i: 0 }; guideTo(0); }
   } catch (e) { toast('Không dựng được phim. ' + why(e)); } finally { busy(); }
 }
 const route = fs => { fs = [...fs]; if (fs.some(f => MODEL_EXT.test(f.name))) return importModel(fs); const im = fs.filter(f => IMAGE_EXT.test(f.name)), vd = fs.filter(f => VIDEO_EXT.test(f.name)); if (im.length || vd.length) return (async () => { if (im.length) await importImages(im); if (vd.length) await importVideos(vd); })(); const pj = fs.find(f => /\.json$/i.test(f.name)); if (pj) return openProject(pj); toast(fs.some(f => /\.(rvt|rfa|skp|dwg)$/i.test(f.name)) ? 'App không đọc trực tiếp file này. Hãy xuất sang IFC hoặc FBX rồi nhập lại.' : 'Định dạng chưa hỗ trợ. Dùng IFC, FBX, GLB, OBJ hoặc ảnh JPG, PNG, WebP.'); };
@@ -454,7 +471,7 @@ const tiny = b => { const [cv, g] = newCv(32, 18); g.drawImage(b, 0, 0, 32, 18);
 const samePic = (a, b) => { if (!a || !b || Math.abs(a.width / a.height / (b.width / b.height) - 1) > 0.01) return false; const x = tiny(a), y = tiny(b); let s = 0; for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s / x.length < 4; };
 picker(null, 'fStill', async f => { const c = P.clips[sel]; await busy('Đang thêm hình ảnh'); try { const id = await addImg(await dataURL(f[0]), f[0].name); const old = stillOf(c), same = old && samePic(A.get(old)?.bmp, A.get(id).bmp), cs = same ? P.clips.filter(x => x !== c && x.type === 'image' && x.img === old) : []; await wake([{ ...c, type: 'image', img: id }]);
     edit(() => { if (c.type === 'video') c.move = needOf(c)?.move || 'in'; c.type = 'image'; c.img = id; delete c.still; if (same) { for (const x of cs) x.img = id; if (P.alive?.[old]) P.alive[id] = P.alive[old]; } }); if (cs.length) toast(`Cùng một ảnh nên đã thay luôn ở ${cs.length} cảnh khác và giữ vùng cây đã khoanh.`); } catch { toast('Không đọc được ảnh này.'); } busy(); });
-picker(null, 'fClip', async f => { const c = P.clips[sel]; await busy('Đang thêm clip video'); try { const id = await addVideo(await dataURL(f[0]), f[0].name), d = c.dur; edit(() => fitVideo(c, id)); if (c.dur < d) toast(`Clip ngắn hơn dự kiến nên cảnh còn ${c.dur} giây thay vì ${d} giây.`); } catch (e) { toast('Không đọc được clip này. ' + why(e)); } busy(); }); picker('bOpen', 'fOpen', f => openProject(f[0]));
+picker(null, 'fOld', f => oldMarks(f[0])); picker(null, 'fClip', async f => { const c = P.clips[sel]; await busy('Đang thêm clip video'); try { const id = await addVideo(await dataURL(f[0]), f[0].name), d = c.dur; edit(() => fitVideo(c, id)); if (c.dur < d) toast(`Clip ngắn hơn dự kiến nên cảnh còn ${c.dur} giây thay vì ${d} giây.`); } catch (e) { toast('Không đọc được clip này. ' + why(e)); } busy(); }); picker('bOpen', 'fOpen', f => openProject(f[0]));
 picker(null, 'fMusic', async f => { try { const id = await addMusic(await dataURL(f[0]), f[0].name); pause(); edit(() => P.music = id); } catch { toast('Không đọc được file nhạc này.'); } });
 picker(null, 'fLogo', async f => { try { const id = await addImg(await dataURL(f[0]), f[0].name); edit(() => P.logo = id); } catch { toast('Không đọc được file logo này.'); } });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length && !exporting) route(e.dataTransfer.files); });
@@ -503,7 +520,7 @@ async function fdBuild() {
         const old = a.goc && Object.keys(tu).find(k => tu[k].g === a.goc.name && P.clips.some(c => c.img === k)); tu[id] = { g: a.goc?.name || null, f: f.name, m: f.time };
         if (old) { for (const c of P.clips) if (c.img === old) c.img = id; if (P.alive?.[old]) P.alive[id] = P.alive[old]; swap++; } else { P.clips.push({ type: 'image', img: id, move: mv[P.clips.length % 4], amount: 1, fit: 'cover', dur: 5, fade: 1.2, trans: 'auto', title: n0 || add ? '' : P.name, sub: '', style: 'lower', live: true }); add++; }
       } if (add) sel = n0; tab = 'scene';
-    }); if (add && add === P.clips.length) { await autoFilm(); return; } seek(startOf(sel) + 1); toast([add && `Đã thêm ${add} cảnh.`, swap && `Đã thay ảnh mới cho ${swap} góc.`, add && 'Mây đã động, còn cây và xe thì khoanh ở mục Làm sống ảnh.'].filter(Boolean).join(' '));
+    }); if (add && add === P.clips.length) { await autoFilm(); return; } seek(startOf(sel) + 1); toast([add && `Đã thêm ${add} cảnh.`, swap && `Đã thay ảnh mới cho ${swap} góc.`, add && 'Mây đã động. Bấm Dựng phim để cây và xe cũng động.'].filter(Boolean).join(' '));
   } finally { busy(); }
 }
 if (FD) {
@@ -573,4 +590,4 @@ async function start() {
 }
 $('wSample').onclick = async () => { await busy('Đang dựng nhà mẫu'); try { sample = true; await loadSample(); P.name = 'Nhà mẫu'; E.setLook(P.look); P.clips = auto(); P.clips[0].sub = 'Mô hình mẫu, hãy nhập mô hình của bạn để thay thế'; T = 5.6; sel = 0; apply(); panel(); timeline(); saved(); } catch (e) { sample = false; toast('Máy này không chạy được phần 3D. ' + why(e)); } busy(); };
 for (const [w, b] of [['wImg', 'bImg'], ['wModel', 'bModel'], ['wOpen', 'bOpen']]) $(w).onclick = () => $(b).click();
-window.__app = { dirty: () => dirtyP(), unsaved() { clean = ''; }, get P() { return P; }, get E() { return E; }, seek, importImages, route, exportVideo }; start();
+window.__app = { dirty: () => dirtyP(), unsaved() { clean = ''; }, get P() { return P; }, get E() { return E; }, seek, scan, importImages, route, exportVideo }; start();

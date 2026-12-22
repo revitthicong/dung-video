@@ -141,6 +141,7 @@ function setup() {
 }
 const tex = (gl, unit, up, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); up(); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
 let bad = false; export const broken = () => bad;
+export const analysis = bmp => look(bmp).an;
 export const skyShare = bmp => look(bmp).an.skyShare;
 export function horizon(bmp) { const { an } = look(bmp), { w, h, sky } = an, b = []; for (let x = 0; x < w; x += 8) { let y = 0; while (y < h && sky[y * w + x] > .5) y++; if (y > 2) b.push(y / h); } return b.length > w / 8 * .15 ? b.sort((p, q) => p - q)[b.length * .9 | 0] : null; } // đường chân trời, ước lượng từ mép dưới vùng trời
 function look(bmp) { let x = info.get(bmp); if (!x) info.set(bmp, x = {}); x.an ||= analyse(bmp); return x; }

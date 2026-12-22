@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.8.0",
-  "tenBan": "Tự dựng phim từ ảnh",
+  "version": "1.9.0",
+  "tenBan": "Cây và xe tự động",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"
@@ -12,6 +12,7 @@
   "dependencies": {
     "@fal-ai/client": "^1.11.0",
     "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@mediapipe/tasks-vision": "0.10.21",
     "esbuild": "^0.28.2",
     "mediabunny": "^1.66.8",
     "three": "^0.188.0",
