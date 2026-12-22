@@ -1,0 +1,33 @@
+name: Phát hành
+on:
+  push: { branches: [main] }
+permissions: { contents: write }
+concurrency: phat-hanh
+defaults: { run: { shell: bash } }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm run build
+      - run: npm ci && node dong-goi.cjs
+        working-directory: desktop
+      - name: Cài thử
+        shell: pwsh
+        run: |
+          $f = Get-Item desktop/dist/DungVideo-CaiDat-*.exe
+          Start-Process $f.FullName -ArgumentList '/S' -Wait
+          Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Dung Video Du An.exe' | Select-Object FullName
+      - name: Chạy thử app đã cài
+        run: node test/chay-thu.cjs
+        working-directory: desktop
+      - name: Phát hành nếu là bản mới
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          if gh release view "$V" >/dev/null 2>&1; then echo "$V đã có, không phát hành lại"; exit 0; fi
+          gh release create "$V" --draft --target "$GITHUB_SHA" --title "$V" --notes "Tải file DungVideo-CaiDat bên dưới để cài." desktop/dist/DungVideo-CaiDat-*.exe desktop/dist/*.blockmap desktop/dist/latest.yml DungVideo.html
+          gh release edit "$V" --draft=false --latest

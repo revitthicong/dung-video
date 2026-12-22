@@ -1,0 +1,25 @@
+name: Thử tự cập nhật
+on:
+  workflow_dispatch:
+  workflow_run: { workflows: [Phát hành], types: [completed] }
+permissions: { contents: read }
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - name: Cài bản liền trước rồi để app tự cập nhật
+        shell: pwsh
+        run: |
+          $t = @(gh release list --exclude-drafts --limit 2 --json tagName --jq '.[].tagName')
+          if ($t.Count -lt 2) { 'Mới có một bản, chưa có gì để thử.'; exit 0 }
+          gh release download $t[1] -p '*.exe' -D cu
+          Start-Process (Get-Item cu/*.exe).FullName -ArgumentList '/S' -Wait
+          node desktop/test/cap-nhat.cjs $t[1].TrimStart('v') $t[0].TrimStart('v')
