@@ -23,6 +23,7 @@ jobs:
           Start-Process $f.FullName -ArgumentList '/S' -Wait
           Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Dung Video Du An.exe' | Select-Object FullName
       - name: Chạy thử app đã cài
+        timeout-minutes: 4
         run: node test/chay-thu.cjs
         working-directory: desktop
       - name: Phát hành nếu là bản mới

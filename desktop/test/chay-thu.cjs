@@ -16,4 +16,6 @@ const { _electron } = require('playwright-core'), path = require('path'), fs = r
   }
   await p.evaluate(() => document.getElementById('wSample').click()); await p.waitForFunction(() => __app.E && __app.P.clips.length > 1, null, { timeout: 60000 }); console.log('3D: chạy được');
   assert.deepEqual(errs, []); await a.evaluate(({ app }) => app.exit(0)).catch(() => { }); console.log('ĐẠT bản', want);
+  if (process.platform === 'win32') try { require('child_process').execSync('taskkill /F /T /IM chrome.exe', { stdio: 'ignore' }); } catch { } // Chrome còn mở thì bước này không kết thúc
+  process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
