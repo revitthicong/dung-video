@@ -1,9 +1,10 @@
 // Làm sống ảnh tĩnh: mây trôi, lá cây lay nhẹ. Mọi điểm ảnh ngoài vùng trời và tán cây giữ nguyên ảnh gốc.
-// marks = { sky: true|false, trees: [[x, y, r], …] }, toạ độ 0..1, r tính theo bề rộng ảnh.
+// marks = { sky: true|false, trees: [[x, y, r], …], cars: [{ p: [[x, y], …] vòng quanh xe, to: [x, y], s, sec, back, wh }] }, toạ độ 0..1, r tính theo bề rộng ảnh.
+// xe: to = điểm đến của tâm xe, s = cỡ xe ở điểm đến so với ban đầu, sec = số giây chạy tới đó, back = xuất phát lùi lại bao nhiêu phần quãng đường, wh = bánh xe [[x, y, rx, ry]].
 const VS = `#version 300 es
 in vec2 p; out vec2 v; void main(){ v = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
 const FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform sampler2D I, M, F; uniform vec2 px; uniform vec4 R; uniform vec2 out_; uniform float t, d, k, tint, ss, on;
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D I, M, F; uniform vec2 px; uniform vec4 R; uniform vec2 out_; uniform float t, d, k, tint, ss, on; uniform sampler2D Q; const int NC = 6; uniform vec4 cB[NC], cM[NC], cW[NC*2]; uniform vec3 cS[NC];
 float h(vec3 q){ q = fract(q*vec3(.1031,.1030,.0973)); q += dot(q, q.yxz+33.33); return fract((q.x+q.y)*q.z); }
 float n(vec3 q){ vec3 i = floor(q), f = fract(q); f = f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z)*2.-1.; }
@@ -13,13 +14,20 @@ vec3 cub(vec2 u){ vec2 s = u/px, c = floor(s-.5)+.5, f = s-c, w0 = f*(-.5+f*(1.-
   return clamp(r/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y),0.,1.); }
 // phóng to: nội suy bậc ba; thu nhỏ: lấy mip để không nhấp nháy
 vec3 pic(vec2 u, float lod){ return lod > .2 ? textureLod(I, u, lod-.4).rgb : cub(u); }
+vec2 spin(vec2 u, vec4 w, float a){ if(w.z <= 0.) return u; vec2 e = (u-w.xy)/w.zw; float r = length(e); if(r >= 1.) return u; float c = cos(a), q = sin(a); return w.xy + vec2(c*e.x-q*e.y, q*e.x+c*e.y)*w.zw; }
 void main(){
   vec2 st = R.zw/out_, uv = R.xy + v*R.zw; float lod = log2(max(st.x/px.x, st.y/px.y)); vec4 m = on > .5 ? texture(M, uv) : vec4(0.); vec2 s = vec2(0.), sz = vec2(2000., 2000.*px.x/px.y);
-  if(tint > .5){ vec3 c = textureLod(I, uv, max(lod,0.)).rgb; c = mix(c, vec3(.35,.45,1.), m.r*.5); c = mix(c, vec3(1.,.25,.1), m.g*.7); o = vec4(c,1.); return; }
-  if(m.g > .004){ vec2 u = uv*sz; s = vec2(n(vec3(u/130., t*.45))*3.2 + n(vec3(u/22., t*1.5+9.))*1.7, n(vec3(u/22.+40., t*1.5))*1.3)*m.g*k/sz; }
+  if(tint > .5){ vec3 c = textureLod(I, uv, max(lod,0.)).rgb; c = mix(c, vec3(.35,.45,1.), m.r*.5); c = mix(c, vec3(1.,.25,.1), m.g*.7); c = mix(c, vec3(1.,.8,.1), m.a*.55); o = vec4(c,1.); return; }
+  if(m.g > .004){ vec2 u = uv*sz; s = vec2(n(vec3(u/150., t*.6))*7. + n(vec3(u/26., t*1.7+9.))*2.6, n(vec3(u/60.+40., t*1.1))*2.4 + n(vec3(u/26.+80., t*1.7))*1.4)*smoothstep(0., .35, m.g)*k/sz; s *= smoothstep(.2, .6, texture(M, uv+s).g); }
   vec2 q0 = uv + s; vec3 c;
   if(ss > .5) c = (pic(q0+st*vec2(-.125,-.375),lod)+pic(q0+st*vec2(.375,-.125),lod)+pic(q0+st*vec2(.125,.375),lod)+pic(q0+st*vec2(-.375,.125),lod))*.25; else c = pic(q0, lod);
-  c = clamp(c + (c - textureLod(I, q0, max(lod,0.)+1.2).rgb)*.4*smoothstep(.1, -.7, lod), 0., 1.); // bù nét khi phóng to
+  c = clamp(c + (c - textureLod(I, q0, max(lod,0.)+1.2).rgb)*.4*(1.-smoothstep(-.7, .1, lod)), 0., 1.); // bù nét khi phóng to
+  if(m.b > .002) c = mix(c, texture(Q, q0).rgb, m.b);
+  for(int i = 0; i < NC; i++){ if(cS[i].x <= 0.) break; vec2 u = cM[i].xy + (uv-cM[i].zw)/cS[i].x; if(u.x < cB[i].x || u.y < cB[i].y || u.x > cB[i].z || u.y > cB[i].w) continue;
+    float al = texture(M, u).a*(1.-m.g); if(al < .004 || abs(texelFetch(Q, ivec2(u*vec2(textureSize(Q,0))), 0).a*255. - cS[i].z) > 1.) continue; float L = lod - log2(cS[i].x); vec3 e = vec3(0.); bool w = false; for(int j = 0; j < 2; j++){ vec4 z = cW[i*2+j]; if(z.z > 0. && length((u-z.xy)/z.zw) < 1.) w = true; }
+    if(w){ for(int j = 0; j < 6; j++) e += pic(spin(spin(u, cW[i*2], cS[i].y+float(j)*.05), cW[i*2+1], cS[i].y+float(j)*.05), L); e /= 6.; float rr = 1.; for(int j = 0; j < 2; j++){ vec4 z = cW[i*2+j]; if(z.z > 0.) rr = min(rr, length((u-z.xy)/z.zw)); } e = mix(e, pic(u, L), smoothstep(.8, .95, rr)); }
+    else if(ss > .5){ vec2 g = st/cS[i].x; e = (pic(u+g*vec2(-.125,-.375),L)+pic(u+g*vec2(.375,-.125),L)+pic(u+g*vec2(.125,.375),L)+pic(u+g*vec2(-.375,.125),L))*.25; } else e = pic(u, L);
+    c = mix(c, e, al); }
   if(m.r > .004){ vec2 u = uv + vec2(d, 0.); u.x = u.x < 0. ? -u.x : u.x > 1. ? 2.-u.x : u.x; float q = smoothstep(.9, 1., texture(M, u).r); c = mix(c, mix(texture(F, u).rgb, textureLod(I, u, max(lod,0.)).rgb, q), m.r); }
   o = vec4(c, 1.); }`;
 
@@ -49,12 +57,51 @@ export function analyse(bmp) {
   const F = new Uint8ClampedArray(N * 4), q = lv[0][0]; for (let i = 0; i < N * 4; i += 4) { const s = q[i + 3] || 1; F[i] = q[i] / s; F[i + 1] = q[i + 1] / s; F[i + 2] = q[i + 2] / s; F[i + 3] = 255; }
   // màu lá: xanh, đậm, không quá sáng
   const leaf = new Float32Array(N); for (let i = 0; i < N; i++) { const R = D[i * 4], G = D[i * 4 + 1], B = D[i * 4 + 2], V = Math.max(R, G, B); if (G > B + 6 && V < 185 && (V - Math.min(R, G, B)) * 255 > 45 * V) leaf[i] = 1; } box(leaf, w, h, 3);
-  let sum = 0; for (const s of S) sum += s; return { w, h, sky: S, fill: new Uint8Array(F.buffer), leaf, skyShare: sum / N };
+  let sum = 0; for (const s of S) sum += s; return { w, h, D, sky: S, fill: new Uint8Array(F.buffer), leaf, skyShare: sum / N };
 }
 export function maskOf(an, marks) {
   const { w, h, sky, leaf } = an, o = new Uint8Array(w * h * 4), T = new Float32Array(w * h);
   for (const [x, y, r] of marks.trees || []) { const X = x * w, Y = y * h, R = Math.max(3, r * w); for (let b = Math.max(0, Y - R | 0); b < Math.min(h, Y + R); b++) for (let a = Math.max(0, X - R | 0); a < Math.min(w, X + R); a++) { const e = Math.min(1, (1 - Math.hypot(a - X, b - Y) / R) * 4), i = b * w + a; if (e > T[i]) T[i] = e; } }
-  for (let i = 0; i < w * h; i++) { if (marks.sky !== false) o[i * 4] = sky[i] * 255; o[i * 4 + 1] = T[i] * Math.min(1, Math.max(0, leaf[i] * 1.5 - .25)) * 255; o[i * 4 + 3] = 255; } return o;
+  for (let i = 0; i < w * h; i++) T[i] *= Math.min(1, Math.max(0, leaf[i] * 1.5 - .25)); if (marks.trees?.length) box(T, w, h, 2); // chuyển động tắt dần ở mép tán để không bị xé hình
+  for (let i = 0; i < w * h; i++) { if (marks.sky !== false) o[i * 4] = sky[i] * 255; o[i * 4 + 1] = T[i] * 255; } return o;
+}
+
+// phép dời của xe tại quãng đường u (0 = chỗ ban đầu, 1 = điểm đến), đúng phối cảnh khi xe chạy đều
+const center = p => { let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [(x0 + x1) / 2, (y0 + y1) / 2, x0, y0, x1, y1]; };
+export function carAt(c, u) { const a = center(c.p), S = Math.min(4, Math.max(.2, c.s || 1)), K = 1 / S - 1, s = 1 / Math.max(.2, 1 + K * u), f = Math.abs(S - 1) < .01 ? u : (s - 1) / (S - 1); return { a, s, x: a[0] + (c.to[0] - a[0]) * f, y: a[1] + (c.to[1] - a[1]) * f }; }
+export const inCar = (P, x, y) => inside(P, x, y);
+const inside = (P, x, y) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [c, d] = P[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) r = !r; } return r; };
+// tách xe và vá nền: nền lấy từ chỗ khác dọc theo đường xe chạy (vỉa hè, vạch kẻ thẳng hàng), rồi bù chênh lệch sáng ở mép
+function cutCars(an, cars, mask) {
+  const { w, h, D } = an, plate = new Uint8Array(D.length); plate.set(D); const hole = new Uint8Array(w * h);
+  const L = cars.map(c => { const P = c.p.map(([x, y]) => [x * w, y * h]), b = center(P.map(([x, y]) => [x / w, y / h])), m = 10, X0 = Math.max(0, b[2] * w - m | 0), Y0 = Math.max(0, b[3] * h - m | 0), X1 = Math.min(w, b[4] * w + m | 0), Y1 = Math.min(h, b[5] * h + m | 0); for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if (inside(P, x + .5, y + .5)) hole[y * w + x] = 1; return { c, X0, Y0, X1, Y1, P }; });
+  const px = (x, y, k) => { x = Math.min(w - 1.001, Math.max(0, x)); y = Math.min(h - 1.001, Math.max(0, y)); const i = x | 0, j = y | 0, u = x - i, v = y - j, o = (j * w + i) * 4 + k; return (D[o] * (1 - u) + D[o + 4] * u) * (1 - v) + (D[o + w * 4] * (1 - u) + D[o + w * 4 + 4] * u) * v; };
+  L.forEach(({ X0, Y0, X1, Y1, P }, n) => { for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => inside(P, x + a + .5, y + b + .5))) { const o = (y * w + x) * 4 + 3; if (plate[o] === 255 || inside(P, x + .5, y + .5)) plate[o] = 20 + n * 20; } }); // số hiệu từng xe
+  for (const { c, X0, Y0, X1, Y1, P } of L) {
+    const W = X1 - X0, H = Y1 - Y0, N = W * H, In = new Uint8Array(N); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) In[y * W + x] = inside(P, x + X0 + .5, y + Y0 + .5) ? 1 : 0;
+    const ring = []; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (!In[i] && !hole[(y + Y0) * w + x + X0]) { let n = 0; for (let b = -3; b <= 3 && !n; b++) for (let a = -3; a <= 3; a++) { const q = (y + b) * W + x + a; if (y + b >= 0 && y + b < H && x + a >= 0 && x + a < W && In[q]) { n = 1; break; } } if (n) ring.push(i); } }
+    const len = Math.hypot((c.to[0] - center(c.p)[0]) * w, (c.to[1] - center(c.p)[1]) * h) || 1, size = Math.hypot(W, H); let best = null;
+    const cell = []; for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (In[y * W + x]) cell.push([x + X0, y + Y0]); const rim = ring.filter((_, i) => i % 2 === 0).map(i => [i % W + X0, (i / W | 0) + Y0]);
+    const own = c.fill === 'front' || c.fill === 'back', cl = (v, n) => Math.min(n - 3, Math.max(2, v < 2 ? 4 - v : v > n - 3 ? 2 * (n - 3) - v : v)), at = (a, b, q) => D[(Math.round(b) * w + Math.round(a)) * 4 + q], test = T0 => { const T = own ? (x, y) => { const [a, b] = T0(x, y); return [cl(a, w), cl(b, h)]; } : T0; // đã chỉ định phía lấy nền thì cho chạm mép ảnh
+      // mép phải khớp, bên trong càng ít chi tiết càng tốt để khỏi chép nhầm vạch kẻ hay xe khác
+      let e = 0, bz = 0, bad = 0; for (const [x, y] of rim) { const [a, b] = T(x, y); if (a < 1 || b < 1 || a > w - 2 || b > h - 2 || hole[Math.round(b) * w + Math.round(a)]) { bad++; continue; } let v = 0; for (let q = 0; q < 3; q++) v += Math.abs(at(a, b, q) - D[(y * w + x) * 4 + q]); e += Math.min(120, v / 3); } if (bad > rim.length * .02) return;
+      const f0 = 2 * e / rim.length; if (best && f0 > best.f) return; for (const [x, y] of cell) { const [a, b] = T(x, y); if (a < 2 || b < 2 || a > w - 3 || b > h - 3 || hole[Math.round(b) * w + Math.round(a)]) return; bz += Math.min(60, Math.abs(at(a + 1, b, 1) - at(a - 1, b, 1)) + Math.abs(at(a, b + 1, 1) - at(a, b - 1, 1))); } const f = f0 + .5 * bz / cell.length; if (!best || f < best.f) best = { f, T };
+    };
+    for (const sg of c.fill === 'front' ? [1] : c.fill === 'back' ? [-1] : [-1, 1]) for (let k = .6; k < 3; k += .05) { const m = carAt(c, sg * k * size / len); test((x, y) => [(m.x + (x / w - m.a[0]) * m.s) * w, (m.y + (y / h - m.a[1]) * m.s) * h]); }
+    let bx = 0, by = 0, bf = Infinity; const go = (dx, dy) => { const f = best?.f; test((x, y) => [x + dx, y + dy]); if (best && best.f !== f) { bx = dx; by = dy; bf = best.f; } };
+    const rx = Math.round(Math.max(120, W * 2)), ry = Math.round(Math.max(60, H * 1.6)); if (!best || !c.fill || c.fill === 'auto') for (let dy = -ry; dy <= ry; dy += 3) for (let dx = -rx; dx <= rx; dx += 3) go(dx, dy); if (bf < Infinity) { const x = bx, y = by; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) go(x + a, y + b); }
+    if (!best) best = { T: (x, y) => [x, Math.min(h - 1, y + H)] };
+    // màng bù sáng: giá trị ở mép lan dần vào trong
+    const M = [0, 1, 2].map(() => new Float32Array(N)), src = [0, 1, 2].map(() => new Float32Array(N)); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, [a, b] = best.T(x + X0, y + Y0); for (let q = 0; q < 3; q++) { src[q][i] = px(a, b, q); } }
+    const rg = new Uint8Array(N); let av = [0, 0, 0]; for (const i of ring) { rg[i] = 1; const o = ((i / W | 0) + Y0) * w * 4 + (i % W + X0) * 4; const g = [0, 1, 2].map(q => D[o + q] - src[q][i]), l = (g[0] + g[1] + g[2]) / 3; for (let q = 0; q < 3; q++) { M[q][i] = Math.max(-40, Math.min(40, l + .25 * (g[q] - l))); av[q] += M[q][i] / ring.length; } }
+    for (let q = 0; q < 3; q++) { const m = M[q], z = m.slice(); for (const i of ring) { let s = 0, n = 0; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const j = i + b * W + a; if (j >= 0 && j < N && rg[j]) { s += z[j]; n++; } } m[i] = s / n; } for (let i = 0; i < N; i++) if (!rg[i]) m[i] = av[q]; for (let it = 0; it < 160; it++) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (In[i]) m[i] += 1.7 * ((m[i - 1] + m[i + 1] + m[i - W] + m[i + W]) / 4 - m[i]); } }
+    const A = new Float32Array(N), B = new Float32Array(N), df = new Float32Array(N);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = ((y + Y0) * w + x + X0) * 4; let e = 0; if (In[i] || rg[i]) for (let q = 0; q < 3; q++) { const v = Math.max(0, Math.min(255, src[q][i] + M[q][i])); plate[o + q] = v; e = Math.max(e, Math.abs(v - D[o + q])); } df[i] = e; B[i] = In[i]; }
+    box(df, W, H, 1); // phần giống nền và thông ra ngoài vòng thì không thuộc xe
+    const out = new Uint8Array(N), stk = []; for (let i = 0; i < N; i++) if (!In[i]) { out[i] = 1; stk.push(i); } while (stk.length) { const i = stk.pop(), x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !out[j] && df[j] < 17) { out[j] = 1; stk.push(j); } }
+    for (let i = 0; i < N; i++) A[i] = out[i] ? 0 : 1; box(A, W, H, 1); box(B, W, H, 1);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, o = ((y + Y0) * w + x + X0) * 4; mask[o + 2] = Math.max(mask[o + 2], 255 * B[i]); mask[o + 3] = Math.max(mask[o + 3], 255 * Math.min(1, A[i] * 1.15) * Math.min(1, B[i] * 1.5)); }
+  } return plate;
 }
 
 let G = null; const info = new Map(); // ảnh -> phân tích, texture
@@ -63,11 +110,12 @@ function setup() {
   const cv = canvas(16, 16), gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('WebGL2'); cv.addEventListener('webglcontextlost', () => { if (G?.cv === cv) lost(); });
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'shader');
   gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['I', 'M', 'F', 'px', 'R', 'out_', 't', 'd', 'k', 'tint', 'ss', 'on'].map(k => [k, gl.getUniformLocation(p, k)])); gl.uniform1i(u.I, 0); gl.uniform1i(u.M, 1); gl.uniform1i(u.F, 2); G = { cv, gl, u, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+  const u = Object.fromEntries(['I', 'M', 'F', 'px', 'R', 'out_', 't', 'd', 'k', 'tint', 'ss', 'on', 'Q', 'cB', 'cM', 'cS', 'cW'].map(k => [k, gl.getUniformLocation(p, k)])); gl.uniform1i(u.I, 0); gl.uniform1i(u.M, 1); gl.uniform1i(u.F, 2); gl.uniform1i(u.Q, 3); G = { cv, gl, u, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
 }
 const tex = (gl, unit, up, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); up(); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
 let bad = false; export const broken = () => bad;
 export const skyShare = bmp => look(bmp).an.skyShare;
+export function horizon(bmp) { const { an } = look(bmp), { w, h, sky } = an, b = []; for (let x = 0; x < w; x += 8) { let y = 0; while (y < h && sky[y * w + x] > .5) y++; if (y > 2) b.push(y / h); } return b.length > w / 8 * .15 ? b.sort((p, q) => p - q)[b.length * .9 | 0] : null; } // đường chân trời, ước lượng từ mép dưới vùng trời
 function look(bmp) { let x = info.get(bmp); if (!x) info.set(bmp, x = {}); x.an ||= analyse(bmp); return x; }
 let nm; // tên card đang thật sự chạy app
 export function gpu() { if (nm === undefined) { nm = ''; try { if (!G) setup(); const { gl } = G, x = gl.getExtension('WEBGL_debug_renderer_info'); nm = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { bad = true; } } const soft = !nm || /swiftshader|basic render|llvmpipe|software/i.test(nm); return { soft, name: (nm.match(/ANGLE \([^,]*, ?(.*?)(?: \(0x| Direct3D|,|\)$)/)?.[1] || nm).trim() }; }
@@ -79,18 +127,21 @@ export function paint(bmp, marks, t, mid, W, H, x, y, w, h, { amount = 1, tint =
     if (!G) setup(); const { cv, gl, u } = G; if (gl.isContextLost()) { lost(); return null; }
     let q = info.get(bmp); if (!q) info.set(bmp, q = {}); if (marks) look(bmp); const an = marks && q.an;
     if (!q.tex) { // giữ tối đa 6 ảnh trên card đồ hoạ
-      const on = [...info.values()].filter(y => y.tex); if (on.length >= 6) { const y = on.sort((a, c) => a.used - c.used)[0]; for (const z of [y.tex.I, y.tex.F, y.tex.M]) if (z) gl.deleteTexture(z); y.tex = null; }
+      const on = [...info.values()].filter(y => y.tex); if (on.length >= 6) { const y = on.sort((a, c) => a.used - c.used)[0]; for (const z of [y.tex.I, y.tex.F, y.tex.M, y.tex.Q]) if (z) gl.deleteTexture(z); y.tex = null; }
       let src = bmp; if (Math.max(bmp.width, bmp.height) > G.max) { const s = G.max / Math.max(bmp.width, bmp.height); src = canvas(Math.floor(bmp.width * s), Math.floor(bmp.height * s)); src.getContext('2d').drawImage(bmp, 0, 0, src.width, src.height); }
       q.tex = { w: src.width, h: src.height, I: tex(gl, 0, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src), true) }; q.key = null;
     }
     if (an) {
-      if (!q.tex.F) q.tex.F = tex(gl, 2, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, an.w, an.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, an.fill)); const key = JSON.stringify([marks.sky, marks.trees]);
-      if (q.key !== key) { if (q.tex.M) gl.deleteTexture(q.tex.M); q.tex.M = tex(gl, 1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, an.w, an.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, maskOf(an, marks))); q.key = key; }
+      if (!q.tex.F) q.tex.F = tex(gl, 2, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, an.w, an.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, an.fill)); const key = JSON.stringify([marks.sky, marks.trees, marks.cars?.map(c => [c.p, c.to, c.s, c.fill])]);
+      if (q.key !== key) { for (const z of ['M', 'Q']) if (q.tex[z]) { gl.deleteTexture(q.tex[z]); q.tex[z] = null; } const mk = maskOf(an, marks), pl = marks.cars?.length ? cutCars(an, marks.cars.slice(0, 6), mk) : null, up = d => () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, an.w, an.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); q.tex.M = tex(gl, 1, up(mk)); if (pl) q.tex.Q = tex(gl, 3, up(pl)); q.key = key; }
     }
     G.none ||= tex(gl, 1, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, blank));
-    q.used = performance.now(); [q.tex.I, an ? q.tex.M : G.none, an ? q.tex.F : G.none].forEach((z, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, z); });
+    q.used = performance.now(); [q.tex.I, an ? q.tex.M : G.none, an ? q.tex.F : G.none, an && q.tex.Q || G.none].forEach((z, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, z); });
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    gl.viewport(0, 0, W, H); gl.uniform4f(u.R, -x / w, -y / h, W / w, H / h); gl.uniform2f(u.out_, W, H); gl.uniform2f(u.px, 1 / q.tex.w, 1 / q.tex.h); gl.uniform1f(u.t, t); gl.uniform1f(u.d, (t - mid) * .0016 * amount); gl.uniform1f(u.k, amount); gl.uniform1f(u.tint, tint ? 1 : 0); gl.uniform1f(u.ss, fine ? 1 : 0); gl.uniform1f(u.on, an ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
+    gl.viewport(0, 0, W, H); gl.uniform4f(u.R, -x / w, -y / h, W / w, H / h); gl.uniform2f(u.out_, W, H); gl.uniform2f(u.px, 1 / q.tex.w, 1 / q.tex.h); const cB = new Float32Array(24), cM = new Float32Array(24), cS = new Float32Array(18), cW = new Float32Array(48);
+    if (an) (marks.cars || []).slice(0, 6).map((c, n) => { const k = (c.sec || 6), v = t / k - (c.back || 0), m = carAt(c, v); return { c, m, v, n }; }).sort((a, b) => a.m.y - b.m.y).forEach(({ c, m, v, n }, i) => { cB.set([m.a[2] - .005, m.a[3] - .008, m.a[4] + .005, m.a[5] + .008], i * 4); cM.set([m.a[0], m.a[1], m.x, m.y], i * 4); const W0 = c.wh || [], dx = c.to[0] - m.a[0]; cS[i * 3] = m.s; cS[i * 3 + 2] = 20 + n * 20; if (W0[0]) cS[i * 3 + 1] = -dx / W0[0][2] * v; W0.slice(0, 2).forEach((z, j) => cW.set(z, (i * 2 + j) * 4)); });
+    gl.uniform4fv(u.cB, cB); gl.uniform4fv(u.cM, cM); gl.uniform3fv(u.cS, cS); gl.uniform4fv(u.cW, cW);
+    gl.uniform1f(u.t, t); gl.uniform1f(u.d, (t - mid) * .0016 * amount); gl.uniform1f(u.k, amount); gl.uniform1f(u.tint, tint ? 1 : 0); gl.uniform1f(u.ss, fine ? 1 : 0); gl.uniform1f(u.on, an ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
   } catch (e) { console.error(e); bad = true; return null; }
 }
-export const forget = () => { if (G) for (const x of info.values()) if (x.tex) for (const q of [x.tex.I, x.tex.F, x.tex.M]) if (q) G.gl.deleteTexture(q); info.clear(); };
+export const forget = () => { if (G) for (const x of info.values()) if (x.tex) for (const q of [x.tex.I, x.tex.F, x.tex.M, x.tex.Q]) if (q) G.gl.deleteTexture(q); info.clear(); };

@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.3.1",
-  "tenBan": "Hiện tên card đồ hoạ",
+  "version": "1.4.0",
+  "tenBan": "Xe chạy trên ảnh",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"
