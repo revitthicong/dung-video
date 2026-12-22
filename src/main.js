@@ -388,7 +388,7 @@ async function exportVideo() {
       if (cancel) { await out.cancel(); throw 0; } await feeds.load(i / P.fps); frame(g, w, h, i / P.fps, md); await vsrc.add(i / P.fps, 1 / P.fps); $('bP').value = (i + 1) / n;
       if (i % 3 === 0) { const s = (performance.now() - t0) / 1000, r = s / (i + 1) * (n - i - 1); $('bS').textContent = `Khung hình ${i + 1} / ${n}` + (s > 2 ? `, còn khoảng ${r > 90 ? Math.ceil(r / 60) + ' phút' : Math.ceil(r) + ' giây'}` : ''); } await tick();
     }
-    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; download(blob, fname() + '.mp4'); toast(`Đã xuất ${fname()}.mp4 (${(blob.size / 1e6).toFixed(1)} MB, ${w}×${h}).` + (noAudio ? ' Trình duyệt không mã hoá được âm thanh nên video không có nhạc.' : codec === 'avc' ? '' : ` Mã hoá ${codec.toUpperCase()}: máy này không hỗ trợ H.264.`));
+    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; download(blob, fname() + '.mp4'); toast(`Đã xuất ${fname()}.mp4 (${blob.size < 1e6 ? Math.ceil(blob.size / 1e3) + " KB" : (blob.size / 1e6).toFixed(1) + " MB"}, ${w}×${h}).` + (noAudio ? ' Trình duyệt không mã hoá được âm thanh nên video không có nhạc.' : codec === 'avc' ? '' : ` Mã hoá ${codec.toUpperCase()}: máy này không hỗ trợ H.264.`));
   } catch (e) { if (e !== 0) { console.error(e); try { await out?.cancel(); } catch { } } toast(e === 0 ? 'Đã huỷ xuất video.' : 'Xuất video bị lỗi. ' + why(e)); }
   await feeds?.close().catch(() => { }); if (lite && hasModel) E.shadowSize(2048, 1024); exporting = false; busy(); touch();
 }
