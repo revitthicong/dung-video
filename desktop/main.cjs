@@ -24,9 +24,10 @@ let up; function online(manual) {
 if (!app.requestSingleInstanceLock()) app.quit(); else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
+    require('./thu-muc.cjs')(() => win);
     session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(['clipboard-sanitized-write', 'fullscreen'].includes(p)));
     session.defaultSession.on('will-download', (_, i) => i.once('done', (_, st) => { if (st !== 'completed' && i.getMimeType() === 'application/json' && win) win.webContents.executeJavaScript('__app.unsaved()').catch(() => { }); })); // bấm Huỷ lúc lưu thì vẫn tính là chưa lưu
-    win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#1b1c1d', title: 'Dựng video dự án', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } }); win.maximize();
+    win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#1b1c1d', title: 'Dựng video dự án', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.cjs'), backgroundThrottling: false } }); win.maximize();
     const c = win.webContents, ext = u => { if (/^https:\/\//.test(u)) openWeb(u); };
     c.setWindowOpenHandler(({ url }) => { ext(url); return { action: 'deny' }; }); c.on('will-navigate', (e, u) => { e.preventDefault(); ext(u); });
     c.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Đóng app khi chưa lưu?', detail: 'Những thay đổi chưa lưu sẽ mất.', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault(); });

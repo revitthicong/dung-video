@@ -24,6 +24,8 @@
     "appId": "vn.dungvideo.app",
     "files": [
       "main.cjs",
+      "preload.cjs",
+      "thu-muc.cjs",
       "app.html",
       "icon.png",
       "package.json"

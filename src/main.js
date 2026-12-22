@@ -4,6 +4,7 @@ import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource,
 import { FILM, prompt } from './film.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
+import { sketch, pair } from './folders.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
 
@@ -11,12 +12,13 @@ let E = null; // phần 3D nặng nên chỉ nạp khi thật sự có mô hình
 const need3D = async () => { if (E) return; E = await import('./engine.js'); E.renderer.domElement.addEventListener('webglcontextlost', () => toast('Card đồ hoạ bị quá tải. Hãy lưu dự án rồi mở lại app.')); };
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const ICON = {
+  folder: 'M3 19V6h6l2 2h10v11zM3 11h18', close: 'M6 6l12 12M18 6L6 18', reload: 'M20 5v5h-5M20 10a8 8 0 10 0 5',
   shade: 'M9 12a4 4 0 110-8 4 4 0 010 8M9 12v5M7 17l13 3M13 20h7M15 17h5', car: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2M17 16v2', leaf: 'M5 19c0-9 5-14 15-14 0 10-5 15-14 14M5 21c1-6 4-9 9-11', check: 'M5 13l4 4L19 7',
   out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3', open: 'M3 19V6h6l2 2h8v3M3 19l3-8h16l-3 8z', save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', shot: 'M4 7h4l1.5-2h5L16 7h4v12H4zM12 16a3 3 0 100-6 3 3 0 000 6', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 10h4M4 14h4M16 10h4M16 14h4', play: 'M7 5l12 7-12 7z', pause: 'M8 5v14M16 5v14', plus: 'M12 5v14M5 12h14', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', left: 'M14 6l-6 6 6 6', right: 'M10 6l6 6-6 6', del: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', pin: 'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', brush: 'M4 20c0-3 1-5 4-5 2 0 3 3 0 4.500-1 .5-3 .5-4 .5zM10 14L20 4M11 16l9-12', music: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0M20 16a3 3 0 11-6 0 3 3 0 016 0', wand: 'M4 20L15 9M17 3v4M15 5h4M20 11v3M18.500 12.500h3M9 4v2M8 5h2',
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
-for (const [id, i, t] of [['bModel', 'cube', 'Nhập mô hình'], ['bImg', 'image', 'Thêm ảnh, clip'], ['bUndo', 'undo', ''], ['bOpen', 'open', 'Mở'], ['bSave', 'save', 'Lưu'], ['bShot', 'shot', 'Lưu ảnh'], ['bExport', 'film', 'Xuất MP4'], ['bPlay', 'play', ''], ['addScene', 'plus', 'Cảnh mô hình'], ['dup', 'copy', 'Nhân đôi'], ['left', 'left', ''], ['right', 'right', ''], ['del', 'del', 'Xoá cảnh'], ['wImg', 'image', 'Thêm ảnh hoặc clip'], ['wModel', 'cube', 'Nhập mô hình 3D'], ['wOpen', 'open', 'Mở dự án đã lưu'], ['wSample', 'play', 'Xem thử nhà mẫu 3D'], ['useView', 'pin', 'Dùng góc này cho cảnh'], ['mkDone', 'check', 'Xong, xem thử']]) $(id).innerHTML = ic(i) + t;
+for (const [id, i, t] of [['bModel', 'cube', 'Nhập mô hình'], ['bImg', 'image', 'Thêm ảnh, clip'], ['bUndo', 'undo', ''], ['bOpen', 'open', 'Mở'], ['bSave', 'save', 'Lưu'], ['bShot', 'shot', 'Lưu ảnh'], ['bExport', 'film', 'Xuất MP4'], ['bPlay', 'play', ''], ['addScene', 'plus', 'Cảnh mô hình'], ['dup', 'copy', 'Nhân đôi'], ['left', 'left', ''], ['right', 'right', ''], ['del', 'del', 'Xoá cảnh'], ['wImg', 'image', 'Thêm ảnh hoặc clip'], ['wModel', 'cube', 'Nhập mô hình 3D'], ['wOpen', 'open', 'Mở dự án đã lưu'], ['wSample', 'play', 'Xem thử nhà mẫu 3D'], ['useView', 'pin', 'Dùng góc này cho cảnh'], ['mkDone', 'check', 'Xong, xem thử'], ['bFd', 'folder', 'Thư mục ảnh'], ['wFd', 'folder', 'Lấy ảnh từ 2 thư mục'], ['fdX', 'close', 'Đóng']]) $(id).innerHTML = ic(i) + t;
 $('fModel').accept = '.ifc,.fbx,.glb,.gltf,.bin,.obj,.mtl,.jpg,.jpeg,.png,.webp';
 
 /* ---------- trạng thái ---------- */
@@ -410,6 +412,52 @@ picker(null, 'fClip', async f => { const c = P.clips[sel]; await busy('Đang th�
 picker(null, 'fMusic', async f => { try { const id = await addMusic(await dataURL(f[0]), f[0].name); pause(); edit(() => P.music = id); } catch { toast('Không đọc được file nhạc này.'); } });
 picker(null, 'fLogo', async f => { try { const id = await addImg(await dataURL(f[0]), f[0].name); edit(() => P.logo = id); } catch { toast('Không đọc được file logo này.'); } });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length && !exporting) route(e.dataTransfer.files); });
+
+/* ---------- hai thư mục: ảnh gốc và ảnh Flow ---------- */
+const FD = window.dvFolders, FDN = { goc: ['Ảnh gốc', 'Ảnh render từ phần mềm của bạn'], flow: ['Ảnh Flow', 'Ảnh đã làm thật trên Flow, dùng để dựng phim'] }, fdPic = new Map(); let fdL = null, fdP = [], fdPick = new Map(), fdRun = 0; // fdPick: góc -> ảnh Flow được chọn
+const fdKey = (k, f) => `${k}|${f.name}|${f.time}|${f.size}`, fdFrom = () => P.tu ||= {}; // P.tu: ảnh trong dự án lấy từ file nào
+const fdUsed = f => Object.entries(fdFrom()).find(([id, t]) => t.f === f.name && t.m === f.time && P.clips.some(c => c.img === id));
+async function fdLoad(k, f) { // ảnh nhỏ để xem và nét phác để ghép góc
+  const q = fdKey(k, f), dir = fdL[k].path; if (fdPic.get(q)?.dir === dir) return fdPic.get(q); const b = await createImageBitmap(new Blob([await FD.read(k, f.name)])), s = Math.min(1, 480 / b.width), [cv, g] = newCv(Math.round(b.width * s), Math.round(b.height * s)); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, cv.width, cv.height); const o = { dir, src: cv.toDataURL('image/jpeg', .8), sk: sketch(cv), w: b.width, h: b.height }; b.close(); fdPic.set(q, o); return o;
+}
+async function fdRead(list) {
+  const run = ++fdRun; fdL = await (list || FD.list()); fdP = []; fdDraw(true); const got = { goc: [], flow: [] }; let bad = 0;
+  for (const k of ['goc', 'flow']) for (const f of fdL[k].files) { try { got[k].push({ ...f, ...await fdLoad(k, f) }); } catch { bad++; } if (run !== fdRun) return; }
+  fdP = pair(got.goc, got.flow); const pick = new Map(); for (const a of fdP) { if (!a.flows.length) continue; const n = a.goc?.name || '~' + a.flows[0].f.name, old = fdPick.get(n); pick.set(n, a.flows.some(x => x.f.name === old) ? old : (a.flows.find(x => fdUsed(x.f)) || a.flows[0]).f.name); } fdPick = pick; fdDraw(false, bad);
+}
+const fdName = a => a.goc?.name || '~' + a.flows[0].f.name;
+const fdTodo = () => fdP.filter(a => a.flows.length && fdPick.get(fdName(a))).map(a => ({ a, f: a.flows.find(x => x.f.name === fdPick.get(fdName(a))).f })).filter(x => !fdUsed(x.f));
+function fdDraw(wait, bad) {
+  const L = fdL, two = L.goc.path && L.flow.path, todo = fdTodo(), miss = fdP.filter(a => a.goc && !a.flows.length).length; let s = '';
+  for (const k of ['goc', 'flow']) s += `<div class="fdr"><div><b>${FDN[k][0]}</b><small>${L[k].path ? esc(L[k].path) + (L[k].err ? '<br>Không mở được thư mục này. Hãy chọn lại.' : ` · ${L[k].files.length} ảnh`) : FDN[k][1]}</small></div><button data-pick="${k}">${ic('folder')}${L[k].path ? 'Đổi thư mục' : 'Chọn thư mục'}</button>${L[k].path && !L[k].err ? `<button data-open="${k}">${ic('out')}Mở</button>` : '<span></span>'}</div>`;
+  if (!L.goc.path && !L.flow.path) s += `<div class="row"><button class="go" id="fdMake">${ic('plus')}Tạo sẵn 2 thư mục cho dự án này</button></div><p>App tạo một thư mục tên “${esc(P.name)}”, bên trong có “1. Ảnh gốc” và “2. Ảnh Flow”. Bạn chỉ cần chép ảnh vào.</p>`;
+  else if (wait) s += '<p>Đang đọc ảnh…</p>';
+  else {
+    s += `<div class="row"><button class="go" id="fdGo" ${todo.length ? '' : 'disabled'}>${ic('film')}${todo.length ? `Đưa ${todo.length} ảnh vào phim` : 'Chưa có ảnh mới'}</button><button id="fdR">${ic('reload')}Đọc lại thư mục</button><button id="fdMake">${ic('plus')}Tạo thư mục cho dự án khác</button></div>`;
+    if (bad) s += `<p>Có ${bad} ảnh không đọc được, có thể đang chép dở. Hãy chờ chép xong rồi bấm Đọc lại thư mục.</p>`; if (two && miss) s += `<p>Còn ${miss} góc chưa có ảnh Flow.</p>`; if (!L.flow.files.length) s += '<p>Thư mục Ảnh Flow chưa có ảnh nào. Hãy tải ảnh từ Flow về thư mục này.</p>'; else if (fdP.some(a => a.flows.length > 1)) s += '<p>Góc có nhiều ảnh Flow: bấm vào ảnh bạn muốn dùng.</p>';
+    fdP.forEach((a, i) => { s += `<div class="fda"><div>${a.goc ? `<img src="${a.goc.src}" alt=""><small>Gốc: ${esc(a.goc.name)}</small>` : '<small>Không tìm thấy ảnh gốc cùng góc nhìn.</small>'}</div><div class="fdf">${a.flows.map(({ f }) => `<label><input type="radio" name="fd${i}" data-a="${i}" value="${esc(f.name)}" ${fdPick.get(fdName(a)) === f.name ? 'checked' : ''}><img src="${f.src}" alt=""><small>${esc(f.name)}${fdUsed(f) ? '<br>Đã có trong phim' : ''}${f.w < 1900 ? `<br>Ảnh chỉ rộng ${f.w} điểm, nên tải bản 2K` : ''}</small></label>`).join('') || '<small>Chưa có ảnh Flow cho góc này.</small>'}</div></div>`; });
+  }
+  $('fdB').innerHTML = s;
+}
+async function fdBuild() {
+  const todo = fdTodo(); if (!todo.length) return; $('fd').hidden = true; pause(); endMark(); await busy('Đang đưa ảnh vào phim'); let add = 0, swap = 0; const mv = ['in', 'left', 'out', 'right'];
+  try {
+    const got = []; for (const x of todo) try { got.push({ ...x, id: await addImg(await dataURL(new Blob([await FD.read('flow', x.f.name)], { type: /png$/i.test(x.f.name) ? 'image/png' : /webp$/i.test(x.f.name) ? 'image/webp' : 'image/jpeg' })), x.f.name) }); } catch { toast('Không đọc được ảnh ' + x.f.name); } if (!got.length) return;
+    if (sample) { sample = false; hasModel = false; E?.setModel([]); P.clips = []; P.name = 'Dự án của tôi'; undo.length = 0; } await wake(got.map(x => ({ type: 'image', img: x.id, live: true })));
+    edit(() => {
+      if (P.name === 'Dự án của tôi') { const d = fdL.flow.path.split(/[\\/]/).filter(Boolean); if (d.length > 2) P.name = d.at(-2); } const n0 = P.clips.length, tu = fdFrom();
+      for (const { a, f, id } of got) { // góc đã có trong phim thì thay ảnh, giữ nguyên cảnh và các vùng đã khoanh
+        const old = a.goc && Object.keys(tu).find(k => tu[k].g === a.goc.name && P.clips.some(c => c.img === k)); tu[id] = { g: a.goc?.name || null, f: f.name, m: f.time };
+        if (old) { for (const c of P.clips) if (c.img === old) c.img = id; if (P.alive?.[old]) P.alive[id] = P.alive[old]; swap++; } else { P.clips.push({ type: 'image', img: id, move: mv[P.clips.length % 4], amount: 1, fit: 'cover', dur: 5, fade: .8, title: n0 || add ? '' : P.name, sub: '', style: 'lower', live: true }); add++; }
+      } if (add) sel = n0; tab = 'scene';
+    }); seek(startOf(sel) + 1); toast([add && `Đã thêm ${add} cảnh.`, swap && `Đã thay ảnh mới cho ${swap} góc.`, add && 'Mây đã động, còn cây và xe thì khoanh ở mục Làm sống ảnh.'].filter(Boolean).join(' '));
+  } finally { busy(); }
+}
+if (FD) {
+  $('bFd').hidden = $('wFd').hidden = false; const go = f => f.catch(e => toast('Không đọc được thư mục. ' + why(e))); $('bFd').onclick = $('wFd').onclick = () => { if (exporting) return; pause(); $('fd').hidden = false; $('fdX').focus(); go(fdRead()); }; const shut = () => { fdRun++; $('fd').hidden = true; }; $('fdX').onclick = shut; $('fd').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') shut(); });
+  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
+  addEventListener('focus', () => { if (!$('fd').hidden && fdL) FD.list().then(l => { if (JSON.stringify(l) !== JSON.stringify(fdL)) go(fdRead(l)); }).catch(() => { }); }); // vừa chép ảnh xong quay lại app thì tự thấy ảnh mới
+}
 
 /* ---------- lưu / mở ---------- */
 const fname = () => P.name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'video';

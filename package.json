@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.5.1",
-  "tenBan": "Cây rung nhẹ",
+  "version": "1.6.0",
+  "tenBan": "Thư mục ảnh gốc và ảnh Flow",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"
