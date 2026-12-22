@@ -4,7 +4,7 @@
 const VS = `#version 300 es
 in vec2 p; out vec2 v; void main(){ v = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
 const FS = `#version 300 es
-precision highp float; in vec2 v; out vec4 o; uniform sampler2D I, M, F; uniform vec2 px; uniform vec4 R; uniform vec2 out_; uniform float t, d, k, tint, ss, on; uniform sampler2D Q, N; uniform vec3 kT; const int NC = 6; uniform vec4 cB[NC], cM[NC], cW[NC*2]; uniform vec3 cS[NC];
+precision highp float; in vec2 v; out vec4 o; uniform sampler2D I, M, F; uniform vec2 px; uniform vec4 R; uniform vec2 out_; uniform float t, d, k, tint, ss, on; uniform sampler2D Q, N; uniform vec3 kT; uniform float gd; const int NC = 6; uniform vec4 cB[NC], cM[NC], cW[NC*2]; uniform vec3 cS[NC];
 float h(vec3 q){ q = fract(q*vec3(.1031,.1030,.0973)); q += dot(q, q.yxz+33.33); return fract((q.x+q.y)*q.z); }
 float n(vec3 q){ vec3 i = floor(q), f = fract(q); f = f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z)*2.-1.; }
@@ -32,6 +32,7 @@ void main(){
     else if(ss > .5){ vec2 g = st/cS[i].x; e = (pic(u+g*vec2(-.125,-.375),L)+pic(u+g*vec2(.375,-.125),L)+pic(u+g*vec2(.125,.375),L)+pic(u+g*vec2(-.375,.125),L))*.25; } else e = pic(u, L);
     c = mix(c, e*(1.-kT*sh*.75), al); } // xe đi vào bóng cây thì tối đi
   if(m.r > .004){ vec2 u = uv + vec2(d, 0.); u.x = u.x < 0. ? -u.x : u.x > 1. ? 2.-u.x : u.x; float q = smoothstep(.9, 1., texture(M, u).r); c = mix(c, mix(texture(F, u).rgb, textureLod(I, u, max(lod,0.)).rgb, q), m.r); }
+  if(gd > 0.){ vec3 e = mix(c, c*c*(3.-2.*c), .3); float y = dot(e, vec3(.3,.59,.11)); e = mix(vec3(y), e, 1.12) + (y-.45)*vec3(.035,.008,-.035); e *= 1.-.26*smoothstep(.5, 1.05, length((v-.5)*vec2(1.25,1.1))*1.25); vec2 gf = mod(gl_FragCoord.xy + floor(t*24.)*vec2(17.,31.), 1024.); float gr = fract(sin(dot(gf, vec2(12.9898,78.233)))*43758.5453); c = clamp(mix(c, e, gd) + (gr-.5)*.012*gd, 0., 1.); } // màu điện ảnh: tương phản, nắng ấm, tối nhẹ ở góc, hạt mịn để trời không bị sọc
   o = vec4(c, 1.); }`;
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -136,7 +137,7 @@ function setup() {
   const cv = canvas(16, 16), gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('WebGL2'); cv.addEventListener('webglcontextlost', () => { if (G?.cv === cv) lost(); });
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'shader');
   gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['I', 'M', 'F', 'px', 'R', 'out_', 't', 'd', 'k', 'tint', 'ss', 'on', 'Q', 'N', 'kT', 'cB', 'cM', 'cS', 'cW'].map(k => [k, gl.getUniformLocation(p, k)])); gl.uniform1i(u.I, 0); gl.uniform1i(u.M, 1); gl.uniform1i(u.F, 2); gl.uniform1i(u.Q, 3); gl.uniform1i(u.N, 4); G = { cv, gl, u, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+  const u = Object.fromEntries(['I', 'M', 'F', 'px', 'R', 'out_', 't', 'd', 'k', 'tint', 'ss', 'on', 'Q', 'N', 'kT', 'gd', 'cB', 'cM', 'cS', 'cW'].map(k => [k, gl.getUniformLocation(p, k)])); gl.uniform1i(u.I, 0); gl.uniform1i(u.M, 1); gl.uniform1i(u.F, 2); gl.uniform1i(u.Q, 3); gl.uniform1i(u.N, 4); G = { cv, gl, u, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
 }
 const tex = (gl, unit, up, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); up(); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mip) gl.generateMipmap(gl.TEXTURE_2D); return t; };
 let bad = false; export const broken = () => bad;
@@ -147,7 +148,7 @@ let nm; // tên card đang thật sự chạy app
 export function gpu() { if (nm === undefined) { nm = ''; try { if (!G) setup(); const { gl } = G, x = gl.getExtension('WEBGL_debug_renderer_info'); nm = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { bad = true; } } const soft = !nm || /swiftshader|basic render|llvmpipe|software/i.test(nm); return { soft, name: (nm.match(/ANGLE \([^,]*, ?(.*?)(?: \(0x| Direct3D|,|\)$)/)?.[1] || nm).trim() }; }
 const blank = new Uint8Array([0, 0, 0, 255]);
 // Vẽ phần ảnh nằm trong khung W×H, với ảnh đặt tại (x, y, w, h). marks = null: chỉ phóng ảnh, không có chuyển động. Trả về null nếu máy không chạy được.
-export function paint(bmp, marks, t, mid, W, H, x, y, w, h, { amount = 1, tint = false, fine = false } = {}) {
+export function paint(bmp, marks, t, mid, W, H, x, y, w, h, { amount = 1, tint = false, fine = false, grade = 0 } = {}) {
   if (bad) return null;
   try {
     if (!G) setup(); const { cv, gl, u } = G; if (gl.isContextLost()) { lost(); return null; }
@@ -167,7 +168,7 @@ export function paint(bmp, marks, t, mid, W, H, x, y, w, h, { amount = 1, tint =
     gl.viewport(0, 0, W, H); gl.uniform4f(u.R, -x / w, -y / h, W / w, H / h); gl.uniform2f(u.out_, W, H); gl.uniform2f(u.px, 1 / q.tex.w, 1 / q.tex.h); const cB = new Float32Array(24), cM = new Float32Array(24), cS = new Float32Array(18), cW = new Float32Array(48);
     if (an) (marks.cars || []).slice(0, 6).map((c, n) => { const k = (c.sec || 6), v = t / k - (c.back || 0), m = carAt(c, v); return { c, m, v, n }; }).sort((a, b) => a.m.y - b.m.y).forEach(({ c, m, v, n }, i) => { cB.set([m.a[2] - .005, m.a[3] - .008, m.a[4] + .005, m.a[5] + .008], i * 4); cM.set([m.a[0], m.a[1], m.x, m.y], i * 4); const W0 = c.wh || [], dx = c.to[0] - m.a[0]; cS[i * 3] = m.s; cS[i * 3 + 2] = 20 + n * 20; if (W0[0]) cS[i * 3 + 1] = -dx / W0[0][2] * v; W0.slice(0, 2).forEach((z, j) => cW.set(z, (i * 2 + j) * 4)); });
     gl.uniform3fv(u.kT, an ? q.kT : [0, 0, 0]); gl.uniform4fv(u.cB, cB); gl.uniform4fv(u.cM, cM); gl.uniform3fv(u.cS, cS); gl.uniform4fv(u.cW, cW);
-    gl.uniform1f(u.t, t); gl.uniform1f(u.d, (t - mid) * .0016 * amount); gl.uniform1f(u.k, amount); gl.uniform1f(u.tint, tint ? 1 : 0); gl.uniform1f(u.ss, fine ? 1 : 0); gl.uniform1f(u.on, an ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
+    gl.uniform1f(u.t, t); gl.uniform1f(u.gd, grade); gl.uniform1f(u.d, (t - mid) * .0016 * amount); gl.uniform1f(u.k, amount); gl.uniform1f(u.tint, tint ? 1 : 0); gl.uniform1f(u.ss, fine ? 1 : 0); gl.uniform1f(u.on, an ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv;
   } catch (e) { console.error(e); bad = true; return null; }
 }
 export const forget = () => { if (G) for (const x of info.values()) if (x.tex) for (const q of [x.tex.I, x.tex.F, x.tex.M, x.tex.Q, x.tex.N]) if (q) G.gl.deleteTexture(q); info.clear(); };
