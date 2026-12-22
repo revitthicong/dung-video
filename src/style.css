@@ -46,3 +46,4 @@ progress{width:100%;height:10px;accent-color:var(--ac)}
 textarea{background:var(--in);border:1px solid var(--ln);border-radius:6px;padding:8px;font:inherit;font-size:13px;color:var(--ink);resize:vertical;width:100%}
 summary{cursor:pointer;font-weight:600;padding:8px 0}details>div{display:grid;gap:12px}
 #welcome{position:absolute;inset:14px;background:var(--pan);border-radius:10px;display:grid;gap:10px;place-content:center;justify-items:stretch;text-align:center;padding:20px}#welcome h1{margin:0;font-size:28px}#welcome p{margin:0 0 8px;color:var(--mut)}
+#ver{color:var(--mut);font-size:13px;white-space:nowrap;padding:0 6px}#welcome .ver{order:9;margin:8px 0 0;font-size:13px}

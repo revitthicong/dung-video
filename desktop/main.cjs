@@ -17,7 +17,7 @@ async function fromFile() {
 }
 let up; function online(manual) {
   if (!feed) return manual && say('Chưa có nơi tải bản mới qua mạng.', 'Dùng “Cập nhật từ file” với file DungVideo.html mới.'); if (!app.isPackaged) return;
-  if (!up) { up = require('electron-updater').autoUpdater; up.setFeedURL(feed); up.on('error', e => { if (up.manual) say('Không kiểm tra được bản mới.', String(e.message || e).slice(0, 300), 'error'); }); up.on('update-not-available', () => up.manual && say('Bạn đang dùng bản mới nhất.')); up.on('update-downloaded', async i => { const a = await dialog.showMessageBox(win, { type: 'question', message: `Đã tải xong bản ${i.version}.`, detail: 'Nếu chọn Để sau, bản mới sẽ tự cài khi bạn đóng app.', buttons: ['Cài và mở lại', 'Để sau'], defaultId: 1, cancelId: 1 }); if (a.response) return;
+  if (!up) { up = require('electron-updater').autoUpdater; up.setFeedURL(feed); up.on('error', e => { if (up.manual) say('Không kiểm tra được bản mới.', String(e.message || e).slice(0, 300), 'error'); }); up.on('update-not-available', () => up.manual && say('Bạn đang dùng bản mới nhất.')); up.on('update-downloaded', async i => { const a = await dialog.showMessageBox(win, { type: 'question', message: `Đã tải xong ${i.releaseName || 'bản ' + i.version}.`, detail: 'Nếu chọn Để sau, bản mới sẽ tự cài khi bạn đóng app.', buttons: ['Cài và mở lại', 'Để sau'], defaultId: 1, cancelId: 1 }); if (a.response) return;
     if (await win.webContents.executeJavaScript('__app.dirty()').catch(() => false)) return say('Dự án có thay đổi chưa lưu.', 'Hãy lưu dự án rồi đóng app, bản mới sẽ tự cài.'); up.quitAndInstall(true, true); }); }
   up.manual = manual; up.checkForUpdates().catch(() => { });
 }
@@ -26,13 +26,13 @@ if (!app.requestSingleInstanceLock()) app.quit(); else {
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(['clipboard-sanitized-write', 'fullscreen'].includes(p)));
     session.defaultSession.on('will-download', (_, i) => i.once('done', (_, st) => { if (st !== 'completed' && i.getMimeType() === 'application/json' && win) win.webContents.executeJavaScript('__app.unsaved()').catch(() => { }); })); // bấm Huỷ lúc lưu thì vẫn tính là chưa lưu
-    win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#1b1c1d', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } }); win.maximize();
+    win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#1b1c1d', title: 'Dựng video dự án', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } }); win.maximize();
     const c = win.webContents, ext = u => { if (/^https:\/\//.test(u)) openWeb(u); };
     c.setWindowOpenHandler(({ url }) => { ext(url); return { action: 'deny' }; }); c.on('will-navigate', (e, u) => { e.preventDefault(); ext(u); });
     c.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Đóng app khi chưa lưu?', detail: 'Những thay đổi chưa lưu sẽ mất.', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault(); });
     c.on('render-process-gone', async () => { await say('App vừa gặp sự cố và sẽ mở lại.', '', 'error'); win.loadFile(page()); });
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'Phần mềm', submenu: [{ label: 'Cập nhật từ file…', click: fromFile }, { label: 'Kiểm tra bản mới qua mạng', click: () => online(true) }, { type: 'separator' }, { label: 'Phiên bản', click: () => say('Dựng video dự án', 'Bản ' + verOf(page())) }, { role: 'quit', label: 'Thoát' }] },
+      { label: 'Phần mềm', submenu: [{ label: 'Cập nhật từ file…', click: fromFile }, { label: 'Kiểm tra bản mới qua mạng', click: () => online(true) }, { type: 'separator' }, { label: 'Phiên bản', click: () => say(win.getTitle()) }, { role: 'quit', label: 'Thoát' }] },
       { label: 'Sửa', submenu: [{ role: 'cut', label: 'Cắt' }, { role: 'copy', label: 'Chép' }, { role: 'paste', label: 'Dán' }, { role: 'selectAll', label: 'Chọn hết' }] },
       { label: 'Xem', submenu: [{ role: 'togglefullscreen', label: 'Toàn màn hình' }, { role: 'zoomIn', label: 'Phóng to' }, { role: 'zoomOut', label: 'Thu nhỏ' }, { role: 'resetZoom', label: 'Cỡ gốc' }] }]));
     win.loadFile(page()); setTimeout(() => online(false), 8000);

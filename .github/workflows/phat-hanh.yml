@@ -11,8 +11,12 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 2 }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
+      - name: Tên bản phải đổi khi ra bản mới
+        run: |
+          OLD=$(git show HEAD~1:package.json) node -e "const a=JSON.parse(process.env.OLD),b=require('./package.json');if(!b.tenBan||a.version!==b.version&&a.tenBan===b.tenBan){console.error('Hãy đặt tenBan mới trong package.json');process.exit(1)}"
       - run: npm ci && npm run build
       - run: npm ci && node dong-goi.cjs
         working-directory: desktop
@@ -29,6 +33,7 @@ jobs:
       - name: Phát hành nếu là bản mới
         run: |
           V=v$(node -p "require('./package.json').version")
+          TEN=$(node -p "require('./package.json').tenBan")
           if gh release view "$V" >/dev/null 2>&1; then echo "$V đã có, không phát hành lại"; exit 0; fi
-          gh release create "$V" --draft --target "$GITHUB_SHA" --title "$V" --notes "Tải file DungVideo-CaiDat bên dưới để cài." desktop/dist/DungVideo-CaiDat-*.exe desktop/dist/*.blockmap desktop/dist/latest.yml DungVideo.html
+          gh release create "$V" --draft --target "$GITHUB_SHA" --title "Bản ${V#v}: $TEN" --notes "Tải file DungVideo-CaiDat bên dưới để cài." desktop/dist/DungVideo-CaiDat-*.exe desktop/dist/*.blockmap desktop/dist/latest.yml DungVideo.html
           gh release edit "$V" --draft=false --latest

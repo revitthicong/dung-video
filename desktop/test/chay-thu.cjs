@@ -4,6 +4,7 @@ const { _electron } = require('playwright-core'), path = require('path'), fs = r
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'dv-')), want = require('../../package.json').version, exe = process.env.DV_EXE || require('./tim.cjs').exe();
   const a = await _electron.launch({ executablePath: exe, args: process.env.DV_ARGS ? process.env.DV_ARGS.split('|') : [] }), p = await a.firstWindow(); p.on('dialog', () => { }); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.waitForFunction(() => window.__app); assert.equal(await p.getAttribute('meta[name=dung-video-version]', 'content'), want); if (!process.env.DV_ARGS) assert.equal(await a.evaluate(({ app }) => app.getVersion()), want);
+  const title = await a.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle()); assert(title.includes('Bản ' + want), title); assert.equal(await p.textContent('#ver'), 'Bản ' + want); console.log('Tiêu đề:', title);
   await a.evaluate(({ session, dialog }, out) => { dialog.showMessageBox = async () => ({ response: 1 }); session.defaultSession.on('will-download', (_, i) => i.setSavePath(out + '/' + i.getFilename())); }, out);
   await p.setInputFiles('#fImg', path.join(__dirname, '..', 'icon.png')); await p.waitForFunction(() => __app.P.clips.length === 1);
   await p.evaluate(() => { __app.P.clips[0].dur = 1; __app.P.height = 360; __app.P.fps = 10; }); await p.click('#bExport');
