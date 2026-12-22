@@ -60,7 +60,7 @@ export function maskOf(an, marks) {
 let G = null; const info = new Map(); // ảnh -> phân tích, texture
 const lost = () => { G = null; for (const x of info.values()) x.tex = null; };
 function setup() {
-  const cv = canvas(16, 16), gl = cv.getContext('webgl2', { alpha: false, antialias: false }); if (!gl) throw new Error('WebGL2'); cv.addEventListener('webglcontextlost', () => { if (G?.cv === cv) lost(); });
+  const cv = canvas(16, 16), gl = cv.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('WebGL2'); cv.addEventListener('webglcontextlost', () => { if (G?.cv === cv) lost(); });
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'shader');
   gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const l = gl.getAttribLocation(p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
   const u = Object.fromEntries(['I', 'M', 'F', 'px', 'R', 'out_', 't', 'd', 'k', 'tint', 'ss', 'on'].map(k => [k, gl.getUniformLocation(p, k)])); gl.uniform1i(u.I, 0); gl.uniform1i(u.M, 1); gl.uniform1i(u.F, 2); G = { cv, gl, u, max: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
@@ -69,6 +69,8 @@ const tex = (gl, unit, up, mip) => { const t = gl.createTexture(); gl.activeText
 let bad = false; export const broken = () => bad;
 export const skyShare = bmp => look(bmp).an.skyShare;
 function look(bmp) { let x = info.get(bmp); if (!x) info.set(bmp, x = {}); x.an ||= analyse(bmp); return x; }
+let nm; // tên card đang thật sự chạy app
+export function gpu() { if (nm === undefined) { nm = ''; try { if (!G) setup(); const { gl } = G, x = gl.getExtension('WEBGL_debug_renderer_info'); nm = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { bad = true; } } const soft = !nm || /swiftshader|basic render|llvmpipe|software/i.test(nm); return { soft, name: (nm.match(/ANGLE \([^,]*, ?(.*?)(?: \(0x| Direct3D|,|\)$)/)?.[1] || nm).trim() }; }
 const blank = new Uint8Array([0, 0, 0, 255]);
 // Vẽ phần ảnh nằm trong khung W×H, với ảnh đặt tại (x, y, w, h). marks = null: chỉ phóng ảnh, không có chuyển động. Trả về null nếu máy không chạy được.
 export function paint(bmp, marks, t, mid, W, H, x, y, w, h, { amount = 1, tint = false, fine = false } = {}) {

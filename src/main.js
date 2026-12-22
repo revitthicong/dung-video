@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec, Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
 import { FILM, prompt } from './film.js';
 import * as K from './kling.js';
-import { paint, skyShare, broken, forget } from './alive.js';
+import { paint, gpu, skyShare, broken, forget } from './alive.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
 
@@ -50,7 +50,7 @@ function modelFine(c, l, n) { for (let i = 0; i < n; i++) { const lt = l + ((i +
 const needOf = c => c.need ? { need: c.need, ai: !!c.prompt, p: c.prompt, move: c.move0 || 'in' } : c.role != null && FILM[c.role];
 const marksOf = c => P.alive?.[c.img] || {};
 function put(g, W, H, c, l, a, x, y, w, h) { // ảnh tĩnh đi qua card đồ hoạ để phóng nét hơn; clip video vẽ thẳng
-  const o = c.type === 'image' && paint(a, c.live ? marksOf(c) : null, l, c.dur / 2, W, H, x, y, w, h, { amount: c.liveK ?? 1, fine: exporting || W > stage.width }); if (!o) return g.drawImage(a, x, y, w, h);
+  const o = c.type === 'image' && paint(a, c.live ? marksOf(c) : null, l, c.dur / 2, W, H, x, y, w, h, { amount: c.liveK ?? 1, fine: exporting || W > stage.width || !gpu().soft }); if (!o) return g.drawImage(a, x, y, w, h);
   const X = Math.max(0, x), Y = Math.max(0, y), R = Math.min(W, x + w) - X, B = Math.min(H, y + h) - Y; if (R > 0 && B > 0) g.drawImage(o, X, Y, R, B, X, Y, R, B);
 }
 function drawImageClip(g, W, H, c, l, a = A.get(c.img)?.bmp) {
@@ -305,7 +305,7 @@ function panel() {
       const set = x => { P.mats[s.key] = { ...(P.mats[s.key] || {}), ...x }; }; bind['mc' + i] = [v => set({ color: v })]; bind['mk' + i] = [v => set({ kind: v }), 1]; });
   }
   if (tab === 'out') {
-    h = '<h2>Khung hình</h2>' + selF('ratio', 'Tỉ lệ', { '16:9': 'Ngang 16:9 (YouTube, trình chiếu)', '9:16': 'Dọc 9:16 (TikTok, Reels)', '1:1': 'Vuông 1:1', '4:5': 'Dọc 4:5 (Facebook)' }, P.ratio) + selF('height', 'Độ phân giải', { 720: 'HD 720p', 1080: 'Full HD 1080p', 1440: '2K 1440p', 2160: '4K 2160p' }, P.height) + selF('fps', 'Số khung hình mỗi giây', { 24: '24 (điện ảnh)', 30: '30', 60: '60 (rất mượt)' }, P.fps) + selF('quality', 'Chất lượng dựng hình', { 1: 'Nháp, xuất nhanh', 12: 'Khá', 24: 'Đẹp', 64: 'Rất đẹp, xuất lâu' }, P.quality)
+    const cd = gpu(); h = (cd.soft ? '<p role="status"><b>App đang chạy bằng CPU nên sẽ chậm.</b> Hãy cập nhật driver card đồ hoạ rồi khởi động lại máy.</p>' : `<p>Card đồ hoạ đang dùng: <b id="gpu">${esc(cd.name)}</b></p>`) + '<h2>Khung hình</h2>' + selF('ratio', 'Tỉ lệ', { '16:9': 'Ngang 16:9 (YouTube, trình chiếu)', '9:16': 'Dọc 9:16 (TikTok, Reels)', '1:1': 'Vuông 1:1', '4:5': 'Dọc 4:5 (Facebook)' }, P.ratio) + selF('height', 'Độ phân giải', { 720: 'HD 720p', 1080: 'Full HD 1080p', 1440: '2K 1440p', 2160: '4K 2160p' }, P.height) + selF('fps', 'Số khung hình mỗi giây', { 24: '24 (điện ảnh)', 30: '30', 60: '60 (rất mượt)' }, P.fps) + selF('quality', 'Chất lượng dựng hình', { 1: 'Nháp, xuất nhanh', 12: 'Khá', 24: 'Đẹp', 64: 'Rất đẹp, xuất lâu' }, P.quality)
       + `<hr><h2>Nhạc nền</h2>${P.music ? `<p>${esc(A.get(P.music)?.name || '')}</p>` + rng('volume', 'Âm lượng', 0, 1, 0.05, P.volume) : '<p>Chưa có nhạc. Nhạc tự lặp và nhỏ dần ở cuối video.</p>'}<div class="row"><button id="pickM">${ic('music')}Chọn nhạc</button>${P.music ? '<button id="rmM">Bỏ nhạc</button>' : ''}</div><hr><h2>Logo</h2><p>Hiện ở góc trên bên phải suốt video.</p><div class="row"><button id="pickL">${ic('image')}Chọn logo</button>${P.logo ? '<button id="rmL">Bỏ logo</button>' : ''}</div>`;
     bind.ratio = [v => { // lùi hoặc tiến camera để công trình vẫn vừa khung mới
       const fit = () => { const f = THREE.MathUtils.degToRad(45), h = 2 * Math.atan(Math.tan(f / 2) * ratio()); return 1 / Math.sin(Math.min(f, h) / 2); }, a = fit(); P.ratio = v; const k = fit() / a;
