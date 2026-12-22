@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.7.0",
-  "tenBan": "Chuyển cảnh điện ảnh, 4K",
+  "version": "1.7.1",
+  "tenBan": "Chuyển cảnh êm, không chồng hình",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"

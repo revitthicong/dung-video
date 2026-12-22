@@ -52,7 +52,7 @@ function modelFine(c, l, n) { for (let i = 0; i < n; i++) { const lt = l + ((i +
 const needOf = c => c.need ? { need: c.need, ai: !!c.prompt, p: c.prompt, move: c.move0 || 'in' } : c.role != null && FILM[c.role];
 const marksOf = c => P.alive?.[c.img] || {};
 // kiểu chuyển cảnh: cùng một ảnh thì máy quay bay thẳng sang khung mới, khác ảnh thì quét mềm
-const transOf = i => { const c = P.clips[i], p = P.clips[i - 1], k = c?.trans; if (!p || !k || k === 'fade') return 'fade'; const same = c.type === 'image' && p.type === 'image' && c.img && c.img === p.img && c.fit !== 'contain' && p.fit !== 'contain' && !!c.live === !!p.live; return k === 'wipe' || !same ? 'wipe' : 'glide'; };
+const transOf = i => { const c = P.clips[i], p = P.clips[i - 1], k = c?.trans; if (!p || !k || k === 'fade') return 'fade'; const same = c.type === 'image' && p.type === 'image' && c.img && c.img === p.img && c.fit !== 'contain' && p.fit !== 'contain' && !!c.live === !!p.live; return k !== 'auto' ? k : same ? 'glide' : 'dip'; };
 const flowTime = (c, l) => { let i = P.clips.indexOf(c), t = l; while (i > 0 && transOf(i) === 'glide') t += P.clips[--i].dur; return [t, P.clips[Math.max(0, i)].dur / 2]; }; // bay liền mạch thì mây, lá, xe cũng chạy tiếp
 const soft = u => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (6 * u - 15) + 10); };
 let push = 1; // phóng nhẹ thêm lúc chuyển cảnh
@@ -64,10 +64,15 @@ function drawImageClip(g, W, H, c, l, a = A.get(c.img)?.bmp) {
   g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   if (!a) { const S = Math.min(W, H) / 1080; g.fillStyle = '#33363a'; g.fillRect(0, 0, W, H); g.fillStyle = '#f1f0ed'; g.textAlign = 'center'; g.font = `700 ${50 * S}px ${FONT}`; wrap(g, 'Cần ảnh: ' + (needOf(c)?.need || 'chọn lại file'), W * 0.8).forEach((t, i) => g.fillText(t, W / 2, H * 0.48 + i * 62 * S)); return; }
   if (c.fit === 'contain') { const cover = Math.max(W / a.width, H / a.height); g.save(); g.filter = `blur(${Math.round(H / 28)}px) brightness(.55)`; const w = a.width * cover * 1.15, h = a.height * cover * 1.15; g.drawImage(a, (W - w) / 2, (H - h) / 2, w, h); g.restore(); }
-  let [x, y, w, h] = boxOf(W, H, c, l, a); const i = P.clips.indexOf(c), f = Math.min(c.fade, c.dur);
-  if (l < f && i > 0 && transOf(i) === 'glide') { const p = P.clips[i - 1], q = boxOf(W, H, p, p.dur + l, a), e = soft(l / f), k = (n, m) => n + (m - n) * e, z = 1 / k(1 / q[2], 1 / w), cx = k((W / 2 - q[0]) / q[2], (W / 2 - x) / w), cy = k((H / 2 - q[1]) / q[3], (H / 2 - y) / h); h *= z / w; w = z; x = Math.min(0, Math.max(W - w, W / 2 - cx * w)); y = Math.min(0, Math.max(H - h, H / 2 - cy * h)); }
+  let [x, y, w, h] = boxOf(W, H, c, l, a); const g2 = glideOf(W, H, c, l, a); if (g2) [x, y, w, h] = g2;
   if (push !== 1) { x = W / 2 - (W / 2 - x) * push; y = H / 2 - (H / 2 - y) * push; w *= push; h *= push; }
   put(g, W, H, c, l, a, x, y, w, h);
+}
+// Các cảnh liền nhau cùng một ảnh gộp thành một cú máy: đi từ khung đầu tới khung cuối, tốc độ đều, không dừng ở chỗ nối
+function glideOf(W, H, c, l, a) {
+  const C = P.clips, i = C.indexOf(c); if (i < 0) return; let s = i, e = i, t = l, T = c.dur; while (s > 0 && transOf(s) === 'glide') { s--; t += C[s].dur; T += C[s].dur; } while (e + 1 < C.length && transOf(e + 1) === 'glide') { e++; T += C[e].dur; } if (s === e) return;
+  const A = boxOf(W, H, C[s], 0, a), B = boxOf(W, H, C[e], C[e].dur, a), u = t / T, v = u <= 1 ? .4 * u + .6 * u * u * (3 - 2 * u) : B[2] < A[2] ? 1 : 1 + .4 * (u - 1), r = B[2] / A[2], w = A[2] * r ** v, k = Math.abs(r - 1) < .02 ? v : (1 / A[2] - 1 / w) / (1 / A[2] - 1 / B[2]), m = (n, z) => n + (z - n) * k;
+  const h = w * A[3] / A[2], cx = m((W / 2 - A[0]) / A[2], (W / 2 - B[0]) / B[2]), cy = m((H / 2 - A[1]) / A[3], (H / 2 - B[1]) / B[3]); return [Math.min(0, Math.max(W - w, W / 2 - cx * w)), Math.min(0, Math.max(H - h, H / 2 - cy * h)), w, h];
 }
 function boxOf(W, H, c, l, a) { // ảnh nằm ở đâu so với khung hình tại thời điểm l
   const u = l / c.dur, k = c.amount ?? 1, z = 0.12 * k, cover = Math.max(W / a.width, H / a.height), contain = Math.min(W / a.width, H / a.height);
@@ -107,6 +112,8 @@ function frame(g, W, H, t, model) {
   g.globalAlpha = 1; g.imageSmoothingQuality = 'high'; const q = at(t); if (!q) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return; }
   const { i, c, l } = q, f = Math.min(c.fade, c.dur), D = total();
   const tr = i > 0 && l < f && transOf(i); if (tr === 'glide') drawClip(g, W, H, c, l, model);
+  else if (tr === 'cut') drawClip(g, W, H, c, l, model);
+  else if (tr === 'dip') { const u = l / f, p = P.clips[i - 1]; if (u < .5) drawClip(g, W, H, p, p.dur + l, model); else drawClip(g, W, H, c, l, model); g.globalAlpha = u < .46 ? soft(u / .46) : u > .54 ? 1 - soft((u - .54) / .46) : 1; g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } // tối nhẹ rồi sáng ở góc mới, hai công trình không chồng lên nhau
   else if (tr) { const p = P.clips[i - 1], wipe = tr === 'wipe', e = soft(l / f); if (wipe) push = 1 + .05 * e * e; drawClip(g, W, H, p, p.dur + l, model); push = 1; if (!wipe) g.globalAlpha = l / f; if (fadeCv.width !== W || fadeCv.height !== H) { fadeCv.width = W; fadeCv.height = H; } fg.imageSmoothingQuality = 'high'; if (wipe) push = 1 + .06 * (1 - e) ** 2; drawClip(fg, W, H, c, l, model); push = 1;
     if (wipe) { const b = .45, X = -b + (1 + 2 * b) * e, gr = fg.createLinearGradient((X - b) * W, 0, (X + b) * W, H * .12); for (let n = 0; n <= 8; n++) gr.addColorStop(n / 8, `rgba(0,0,0,${1 - soft(n / 8)})`); fg.globalCompositeOperation = 'destination-in'; fg.fillStyle = gr; fg.fillRect(0, 0, W, H); fg.globalCompositeOperation = 'source-over'; }
     g.drawImage(fadeCv, 0, 0); g.globalAlpha = 1; }
@@ -314,7 +321,7 @@ function panel() {
         else { if (c.move !== 'still') h += rng('c_amount', 'Độ mạnh chuyển động', 0.2, 3, 0.1, c.amount); h += `<p>Kéo chuột trên khung hình để chọn góc nhìn khác.</p>`; }
         h += rng('c_fov', 'Góc ống kính', 20, 85, 1, fovOf(c), '°') + selF('c_effect', 'Hiệu ứng', { none: 'Không', build: 'Công trình mọc dần từ dưới lên' }, c.effect);
       } else h += selF('c_move', 'Chuyển động', IMGMOVE, c.move) + (c.move === 'frame' ? [['from', 'Khung đầu'], ['to', 'Khung cuối']].map(([k, t]) => rng('c_' + k + '0', t + ': ngang', 0, 1, 0.01, c[k][0]) + rng('c_' + k + '1', t + ': dọc', 0, 1, 0.01, c[k][1]) + rng('c_' + k + '2', t + ': bề rộng', 0.3, 1, 0.01, c[k][2])).join('') : rng('c_amount', 'Độ mạnh chuyển động', 0.2, 3, 0.1, c.amount)) + (c.type === 'video' ? rng('c_speed', 'Tốc độ clip', 0.25, 2, 0.05, c.speed || 1, '×') + rng('c_in', 'Bắt đầu từ giây', 0, Math.max(0, Math.floor(((A.get(c.img)?.len || 1) - 0.5) * 10) / 10), 0.1, c.in || 0, ' giây') : '') + selF('c_fit', 'Khi ảnh lệch tỉ lệ khung', { cover: 'Cắt cho đầy khung', contain: 'Giữ trọn ảnh, nền mờ' }, c.fit);
-      h += rng('c_dur', 'Thời lượng', 1, 30, 0.5, c.dur, ' giây') + rng('c_fade', 'Thời gian chuyển từ cảnh trước', 0, 3, 0.1, c.fade, ' giây') + (sel ? selF('c_trans', 'Kiểu chuyển cảnh', { fade: 'Hoà mờ', auto: 'Điện ảnh: cùng ảnh thì bay liền mạch, khác ảnh thì quét mềm', wipe: 'Quét mềm' }, c.trans || 'fade') : '') + '<hr>' + txt('c_title', 'Dòng chữ chính', c.title) + txt('c_sub', 'Dòng chữ phụ', c.sub) + selF('c_style', 'Vị trí chữ', { lower: 'Góc dưới bên trái', center: 'Lớn, giữa khung hình' }, c.style);
+      h += rng('c_dur', 'Thời lượng', 1, 30, 0.5, c.dur, ' giây') + rng('c_fade', 'Thời gian chuyển từ cảnh trước', 0, 3, 0.1, c.fade, ' giây') + (sel ? selF('c_trans', 'Kiểu chuyển cảnh', { fade: 'Hoà mờ', auto: 'Điện ảnh: cùng ảnh thì một cú máy liền, khác ảnh thì tối nhẹ', dip: 'Tối nhẹ rồi sáng lên', cut: 'Cắt thẳng', wipe: 'Quét mềm' }, c.trans || 'fade') : '') + '<hr>' + txt('c_title', 'Dòng chữ chính', c.title) + txt('c_sub', 'Dòng chữ phụ', c.sub) + selF('c_style', 'Vị trí chữ', { lower: 'Góc dưới bên trái', center: 'Lớn, giữa khung hình' }, c.style);
     }
     h += `<hr><button id="film">${ic('wand')}Kịch bản phim từ ảnh render</button><p>Tạo 11 cảnh “Một ngày ở công trình”, 60 giây, kèm câu lệnh AI. Thay các cảnh hiện có.</p>`;
     if (hasModel) h += `<hr><button id="autoS">${ic('wand')}Tạo lại kịch bản tự động</button><p>Thay toàn bộ cảnh mô hình bằng 5 góc quay dựng sẵn, giữ lại cảnh hình ảnh.</p>`;
@@ -354,7 +361,7 @@ $('panel').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const c = P.clips[sel];
   if (b.dataset.go) { const vs = c.views || [c.view], v = vs[+b.dataset.go]; T = startOf(sel) + 0.01; free = false; enterFree(); fcam.position.fromArray(v.p); ctl.target.fromArray(v.t); ctl.update(); touch(); }
   if (b.dataset.rm) edit(() => c.views.splice(+b.dataset.rm, 1));
-  if (b.id === 'best') { edit(() => { P.height = 2160; P.fps = 60; P.quality = 64; P.grade = .6; P.clips.forEach((x, i) => { if (i) { x.trans = 'auto'; x.fade = Math.min(x.dur / 2, transOf(i) === 'glide' ? 1.8 : 1.2); } }); }); toast('Đã đặt chất lượng cao nhất cho cả phim. Bấm Hoàn tác nếu muốn quay lại.'); }
+  if (b.id === 'best') { edit(() => { P.height = 2160; P.fps = 60; P.quality = 64; P.grade = .6; P.clips.forEach((x, i) => { if (i) { x.trans = 'auto'; x.fade = Math.min(x.dur / 2, .9); } }); }); toast('Đã đặt chất lượng cao nhất cho cả phim. Bấm Hoàn tác nếu muốn quay lại.'); }
   if (b.id === 'sgOn' || b.id === 'sgAll') (async () => {
     const cs = b.id === 'sgOn' ? [c] : P.clips.filter(x => x.type === 'image' && A.get(x.img)); try { await wake(cs.map(x => ({ ...x, live: true }))); } finally { busy(); }
     edit(() => { for (const x of cs) { x.live = true; if (x !== c) x.liveK = c.liveK; } }); if (b.id === 'sgOn') paint(A.get(c.img).bmp, marksOf(c), 0, 0, 64, 36, 0, 0, 64, 36);
