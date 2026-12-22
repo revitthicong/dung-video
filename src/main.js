@@ -484,8 +484,13 @@ if (FD) {
 
 /* ---------- lưu / mở ---------- */
 const fname = () => P.name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'video';
-function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-$('bSave').onclick = () => { const use = new Set([P.logo, P.music, ...P.clips.flatMap(c => [c.img, c.still, ...(takes.get(c.uid) || [])])]), assets = {}; for (const [k, a] of A) if (use.has(k)) assets[k] = { src: a.src, name: a.name, music: !!a.buf, video: !!a.video }; download(new Blob([JSON.stringify({ app: 'dung-video', v: 1, sample, P, assets, takes: [...takes], jobs: [...jobs].filter(([, j]) => j.id).map(([u, j]) => [u, { id: j.id, ep: j.ep }]) })], { type: 'application/json' }), fname() + '.json'); toast('Đã lưu dự án. File này không chứa mô hình 3D, hãy giữ file mô hình gốc để nhập lại khi mở.'); saved(); };
+// Chạy trong tab "Video kiến trúc" của app Dựng video thi công: lưu bằng hộp thoại Windows của app đó
+const HOST = (() => { try { const p = window.parent; return p !== window && typeof p.setArchVideo === 'function' && typeof p.saveFile === 'function' ? p : null; } catch { return null; } })();
+async function download(blob, name) {
+  if (HOST) return await HOST.saveFile(blob, name, /\.mp4$/i.test(name) ? 'video' : /\.json$/i.test(name) ? 'json' : 'any');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+$('bSave').onclick = async () => { const use = new Set([P.logo, P.music, ...P.clips.flatMap(c => [c.img, c.still, ...(takes.get(c.uid) || [])])]), assets = {}; for (const [k, a] of A) if (use.has(k)) assets[k] = { src: a.src, name: a.name, music: !!a.buf, video: !!a.video }; const st0 = state(), to = await download(new Blob([JSON.stringify({ app: 'dung-video', v: 1, sample, P, assets, takes: [...takes], jobs: [...jobs].filter(([, j]) => j.id).map(([u, j]) => [u, { id: j.id, ep: j.ep }]) })], { type: 'application/json' }), fname() + '.json'); if (HOST) { if (!to) return toast('Chưa lưu dự án.'); HOST.setArchProject(to); } toast('Đã lưu dự án. File này không chứa mô hình 3D, hãy giữ file mô hình gốc để nhập lại khi mở.'); clean = st0; };
+if (HOST) { window.dvOpen = b => openProject(b); window.dvDirty = () => dirtyP(); }
 async function openProject(f) {
   await busy('Đang mở dự án'); try { const d = JSON.parse(await f.text()); if (d.app !== 'dung-video') throw new Error('Đây không phải file dự án của app.');
     for (const [k, a] of Object.entries(d.assets)) await (a.music ? addMusic : a.video ? addVideo : addImg)(a.src, a.name, k); pause(); leaveFree(); endMark(); forget(); P = d.P; takes.clear(); jobs.clear(); for (const [u, t] of d.takes || []) takes.set(u, t.filter(id => A.has(id))); sel = 0; T = 0; undo.length = 0; thumbs.clear(); sample = d.sample;
@@ -523,7 +528,8 @@ async function exportVideo() {
       if (cancel) { await out.cancel(); throw 0; } await feeds.load(i / P.fps); frame(g, w, h, i / P.fps, md); await vsrc.add(i / P.fps, 1 / P.fps); $('bP').value = (i + 1) / n;
       if (i % 3 === 0) { const s = (performance.now() - t0) / 1000, r = s / (i + 1) * (n - i - 1); $('bS').textContent = `Khung hình ${i + 1} / ${n}` + (s > 2 ? `, còn khoảng ${r > 90 ? Math.ceil(r / 60) + ' phút' : Math.ceil(r) + ' giây'}` : ''); } await tick();
     }
-    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; download(blob, fname() + '.mp4'); toast(`Đã xuất ${fname()}.mp4 (${blob.size < 1e6 ? Math.ceil(blob.size / 1e3) + " KB" : (blob.size / 1e6).toFixed(1) + " MB"}, ${w}×${h}).` + (noAudio ? ' Trình duyệt không mã hoá được âm thanh nên video không có nhạc.' : codec === 'avc' ? '' : ` Mã hoá ${codec.toUpperCase()}: máy này không hỗ trợ H.264.`));
+    await out.finalize(); const blob = new Blob([target.buffer], { type: 'video/mp4' }); window.__lastVideo = blob; const to = await download(blob, fname() + '.mp4');
+    if (HOST) { if (to) { HOST.setArchVideo(to, n / P.fps, w, h); toast(`Đã lưu video và điền vào mục 2 của tab Video trình tự.`); } else toast('Chưa lưu video. Bấm Xuất MP4 để xuất lại.'); } else toast(`Đã xuất ${fname()}.mp4 (${blob.size < 1e6 ? Math.ceil(blob.size / 1e3) + " KB" : (blob.size / 1e6).toFixed(1) + " MB"}, ${w}×${h}).` + (noAudio ? ' Trình duyệt không mã hoá được âm thanh nên video không có nhạc.' : codec === 'avc' ? '' : ` Mã hoá ${codec.toUpperCase()}: máy này không hỗ trợ H.264.`));
   } catch (e) { if (e !== 0) { console.error(e); try { await out?.cancel(); } catch { } } toast(e === 0 ? 'Đã huỷ xuất video.' : 'Xuất video bị lỗi. ' + why(e)); }
   await feeds?.close().catch(() => { }); if (lite && hasModel) E.shadowSize(2048, 1024); exporting = false; busy(); touch();
 }
