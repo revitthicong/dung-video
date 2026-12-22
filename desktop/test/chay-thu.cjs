@@ -10,6 +10,10 @@ const { _electron } = require('playwright-core'), path = require('path'), fs = r
   await p.waitForFunction(() => /xuất|lỗi|không/i.test(document.getElementById('toast').textContent), null, { timeout: 90000 }); console.log(await p.textContent('#toast')); await p.waitForTimeout(1500);
   const mp4 = fs.readdirSync(out).find(f => f.endsWith('.mp4')); assert(mp4, 'không có file MP4'); assert(fs.statSync(path.join(out, mp4)).size > 5000, 'MP4 rỗng'); console.log('MP4:', mp4);
   assert(await p.evaluate(() => __app.dirty())); await p.click('#bSave'); await p.waitForTimeout(1500); assert(!await p.evaluate(() => __app.dirty())); assert(fs.readdirSync(out).some(f => f.endsWith('.json')), 'không lưu được dự án');
+  if (process.platform === 'win32') {
+    const n = () => (require('child_process').execSync('tasklist /FI "IMAGENAME eq chrome.exe"').toString().match(/chrome\.exe/g) || []).length; assert.equal(n(), 0, 'Chrome đã chạy sẵn');
+    await p.click('#goF'); await p.waitForTimeout(6000); assert(n() > 0, 'không mở được Chrome'); console.log('Mở web bằng Chrome: được');
+  }
   await p.evaluate(() => document.getElementById('wSample').click()); await p.waitForFunction(() => __app.E && __app.P.clips.length > 1, null, { timeout: 60000 }); console.log('3D: chạy được');
   assert.deepEqual(errs, []); await a.evaluate(({ app }) => app.exit(0)).catch(() => { }); console.log('ĐẠT bản', want);
 })().catch(e => { console.error(e); process.exit(1); });

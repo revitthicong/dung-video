@@ -6,6 +6,9 @@ const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').m
 const page = () => { const l = verOf(local()); return l && newer(l, verOf(bundled)) ? local() : bundled; };
 app.commandLine.appendSwitch('force_high_performance_gpu'); // máy có hai card thì dùng card rời
 app.commandLine.appendSwitch('enable-unsafe-swiftshader'); // không có card hoặc driver lỗi thì dựng 3D bằng CPU, chậm nhưng vẫn chạy
+// Mở web bằng Google Chrome nếu máy có, không thì dùng trình duyệt mặc định
+const chrome = () => process.platform !== 'win32' ? null : [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map(d => path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe')).find(f => fs.existsSync(f));
+function openWeb(u) { const c = chrome(); if (!c) return shell.openExternal(u); const p = require('child_process').spawn(c, [u], { detached: true, stdio: 'ignore' }); p.on('error', () => shell.openExternal(u)); p.unref(); }
 let win; const say = (message, detail, type = 'info') => dialog.showMessageBox(win, { type, title: 'Dựng video dự án', message, detail, buttons: ['Đóng'] });
 async function fromFile() {
   const r = await dialog.showOpenDialog(win, { title: 'Chọn file DungVideo.html mới', filters: [{ name: 'Bản cập nhật', extensions: ['html'] }], properties: ['openFile'] }); if (r.canceled) return;
@@ -24,7 +27,7 @@ if (!app.requestSingleInstanceLock()) app.quit(); else {
     session.defaultSession.setPermissionRequestHandler((_, p, cb) => cb(['clipboard-sanitized-write', 'fullscreen'].includes(p)));
     session.defaultSession.on('will-download', (_, i) => i.once('done', (_, st) => { if (st !== 'completed' && i.getMimeType() === 'application/json' && win) win.webContents.executeJavaScript('__app.unsaved()').catch(() => { }); })); // bấm Huỷ lúc lưu thì vẫn tính là chưa lưu
     win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#1b1c1d', icon: path.join(__dirname, 'icon.png'), webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } }); win.maximize();
-    const c = win.webContents, ext = u => { if (/^https:\/\//.test(u)) shell.openExternal(u); };
+    const c = win.webContents, ext = u => { if (/^https:\/\//.test(u)) openWeb(u); };
     c.setWindowOpenHandler(({ url }) => { ext(url); return { action: 'deny' }; }); c.on('will-navigate', (e, u) => { e.preventDefault(); ext(u); });
     c.on('will-prevent-unload', e => { if (dialog.showMessageBoxSync(win, { type: 'warning', message: 'Đóng app khi chưa lưu?', detail: 'Những thay đổi chưa lưu sẽ mất.', buttons: ['Ở lại', 'Vẫn đóng'], defaultId: 0, cancelId: 0 }) === 1) e.preventDefault(); });
     c.on('render-process-gone', async () => { await say('App vừa gặp sự cố và sẽ mở lại.', '', 'error'); win.loadFile(page()); });
