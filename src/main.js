@@ -193,7 +193,8 @@ function mediaPanel(c) {
   const tk = takes.get(c.uid) || []; if (tk.length) h += `<div class="row">${tk.map((id, i) => `<button data-take="${id}" class="${c.type === 'video' && c.img === id ? 'go' : ''}">Lần ${i + 1}</button>`).join('')}</div>`;
   if (!stillOf(c)) return h + '<hr>';
   const jb = jobs.get(c.uid), n = aiSec(c), ends = P.clips.map((x, i) => [x, i]).filter(([x]) => x !== c && stillOf(x));
-  h += `<label>Câu lệnh cho AI<textarea id="ai_text" rows="6">${esc(c.aiText ?? prompt(s))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Sao chép câu lệnh, tải ảnh của cảnh về máy, rồi mở Flow. Bên Flow bạn chỉ cần kéo ảnh vào và dán.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div>`;
+  h += selF('ai_mode', 'Kiểu clip AI', { safe: 'Ít sai: chỉ lá cây và mây động nhẹ', live: 'Sinh động: máy quay, xe, người chuyển động' }, c.aiMode || 'safe') + ((c.aiMode || 'safe') === 'safe' ? '<p>Bên Flow, đặt cùng một ảnh vào cả ô Bắt đầu và ô Kết thúc để công trình khó bị biến dạng. App tự thêm phóng chậm khi đưa clip vào phim.</p>' : '');
+  h += `<label>Câu lệnh cho AI<textarea id="ai_text" rows="6">${esc(c.aiText ?? prompt(s, c.aiMode))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Sao chép câu lệnh, tải ảnh của cảnh về máy, rồi mở Flow. Bên Flow bạn chỉ cần kéo ảnh vào và dán.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div>`;
   return h + `<details id="aiBox" ${aiOpen || jb ? 'open' : ''}><summary>Tạo clip bằng Kling</summary><div>`
     + (K.getKey() && !keyEdit ? `<div class="vw"><span>Đã có khoá fal.ai</span><button id="ai_chg">Đổi khoá</button></div>` : `<label>Khoá API của fal.ai<input type="password" id="ai_key" value="${esc(K.getKey())}" autocomplete="off" spellcheck="false"></label><label class="ck"><input type="checkbox" id="ai_keep" ${K.remembered() ? 'checked' : ''}>Nhớ khoá trên máy này</label><p>Tạo khoá ở fal.ai/dashboard/keys. Khoá không được ghi vào file dự án.</p>`)
     + selF('ai_len', 'Thời lượng clip', Object.fromEntries(Array.from({ length: 13 }, (_, i) => [i + 3, i + 3 + ' giây'])), n) + selF('ai_end', 'Ảnh kết thúc (không bắt buộc)', { '': 'Không dùng', ...Object.fromEntries(ends.map(([x, i]) => [x.uid, `Cảnh ${i + 1}: ${x.title || kindName(x)}`])) }, c.aiEnd || '')
@@ -211,7 +212,7 @@ function aiFrame(c) { // cắt đúng tỉ lệ phim, đúng khung đầu của 
   const r = ratio(), w = Math.round(r >= 1 ? 1920 : 1080), h = Math.round(w / r), [cv, g] = newCv(w, h); g.imageSmoothingQuality = 'high'; drawImageClip(g, w, h, { ...c, move: c.type === 'video' ? c.move0 || 'still' : c.move }, 0, A.get(stillOf(c)).bmp); return new Promise(res => cv.toBlob(res, 'image/jpeg', 0.95));
 }
 async function aiGo(c) {
-  const u = c.uid; if (jobs.has(u)) return; if (!K.getKey()) return toast('Hãy nhập khoá API của fal.ai trước.'); const text = (c.aiText ?? prompt(needOf(c))).trim(); if (!text) return toast('Câu lệnh đang trống.');
+  const u = c.uid; if (jobs.has(u)) return; if (!K.getKey()) return toast('Hãy nhập khoá API của fal.ai trước.'); const text = (c.aiText ?? prompt(needOf(c), c.aiMode)).trim(); if (!text) return toast('Câu lệnh đang trống.');
   if (text.length > 2500) return toast(`Câu lệnh dài ${text.length} ký tự, hãy rút xuống dưới 2500.`);
   jobs.set(u, { text: 'Đang gửi ảnh…' }); panel();
   try { const e = c.aiEnd && P.clips.find(x => x.uid === c.aiEnd), j = await K.submit(aiQ, { start: await aiFrame(c), end: e && stillOf(e) ? await aiFrame(e) : null, prompt: text, seconds: aiSec(c) }); jobs.set(u, { ...j, text: 'Đã gửi, đang xếp hàng…' }); refresh(u); await aiWait(u); }
@@ -247,7 +248,7 @@ function panel() {
     }
     h += `<hr><button id="film">${ic('wand')}Kịch bản phim từ ảnh render</button><p>Tạo 11 cảnh “Một ngày ở công trình”, 60 giây, kèm câu lệnh AI. Thay các cảnh hiện có.</p>`;
     if (hasModel) h += `<hr><button id="autoS">${ic('wand')}Tạo lại kịch bản tự động</button><p>Thay toàn bộ cảnh mô hình bằng 5 góc quay dựng sẵn, giữ lại cảnh hình ảnh.</p>`;
-    bind.ai_text = [v => c.aiText = v]; bind.ai_len = [v => c.aiLen = +v, 1]; bind.ai_end = [v => c.aiEnd = v, 1];
+    bind.ai_text = [v => c.aiText = v]; bind.ai_mode = [v => { c.aiMode = v; delete c.aiText; }, 1]; bind.ai_len = [v => c.aiLen = +v, 1]; bind.ai_end = [v => c.aiEnd = v, 1];
     for (const k of ['move', 'effect', 'fit', 'style']) bind['c_' + k] = [v => { c[k] = v; if (k === 'move' && v === 'path' && !c.views) c.views = [c.view]; if (k === 'move' && v === 'frame') { c.from ||= [0.5, 0.5, 1]; c.to ||= [0.5, 0.5, 0.8]; } }, 1];
     for (const k of ['from', 'to']) for (const i of [0, 1, 2]) bind['c_' + k + i] = [v => c[k][i] = +v];
     for (const k of ['amount', 'fov', 'dur', 'fade', 'speed', 'in']) bind['c_' + k] = [v => c[k] = +v]; for (const k of ['title', 'sub']) bind['c_' + k] = [v => c[k] = v];
@@ -309,7 +310,7 @@ async function addVideo(src, name, id = uid()) {
   Object.assign(el, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) }); el.addEventListener('seeked', touch); el.addEventListener('loadeddata', touch); A.set(id, { src, name, bmp, el, len, tr, video: true }); return id;
 }
 const VIDEO_EXT = /\.(mp4|mov|webm|m4v)$/i;
-const fitVideo = (c, id) => { const len = A.get(id).len, f = 0.8; if (c.type === 'image' && c.img) { c.still = c.img; c.move0 = c.move; } c.type = 'video'; c.img = id; c.in = 0; c.move = 'still'; c.speed = Math.max(0.6, Math.floor(Math.min(1, len / (c.dur + f)) * 20 + 1e-6) / 20); c.dur = Math.max(1, Math.min(c.dur, Math.floor((len / c.speed - f) * 2) / 2)); };
+const fitVideo = (c, id) => { const len = A.get(id).len, f = 0.8; if (c.type === 'image' && c.img) { c.still = c.img; c.move0 = c.move; } c.type = 'video'; c.img = id; c.in = 0; c.move = (c.aiMode || 'safe') !== 'safe' || !c.still ? 'still' : c.move0 === 'frame' ? ((c.to?.[2] ?? 0.8) > (c.from?.[2] ?? 1) ? 'out' : 'in') : c.move0 || 'in'; c.speed = Math.max(0.6, Math.floor(Math.min(1, len / (c.dur + f)) * 20 + 1e-6) / 20); c.dur = Math.max(1, Math.min(c.dur, Math.floor((len / c.speed - f) * 2) / 2)); };
 async function importVideos(files) {
   await busy('Đang thêm clip video'); try { const ids = []; for (const f of files) try { ids.push(await addVideo(await dataURL(f), f.name)); } catch (e) { toast(`Không đọc được ${f.name}. ` + why(e)); }
     if (ids.length) { if (sample) { sample = false; hasModel = false; E?.setModel([]); P.clips = []; P.name = 'Dự án của tôi'; undo.length = 0; } edit(() => { sel = P.clips.length; for (const id of ids) { const c = { type: 'video', amount: 1, fit: 'cover', dur: 99, fade: 0.8, title: '', sub: '', style: 'lower' }; fitVideo(c, id); c.speed = 1; c.dur = Math.max(1, Math.floor((A.get(id).len - 0.8) * 2) / 2); P.clips.push(c); } tab = 'scene'; }); seek(startOf(sel) + 1); } } finally { busy(); }

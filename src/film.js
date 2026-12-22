@@ -13,4 +13,6 @@ export const FILM = [
   { need: 'Mặt đứng lúc chạng vạng, đã lên đèn', dur: 8, move: 'out', ai: 1, p: 'Very slow pull-back from the facade at dusk. Warm interior lights glow through the windows, faint silhouettes of people move inside, clouds drift across the darkening sky.' },
   { need: 'Toàn cảnh buổi tối', dur: 6, move: 'out', title: 1 },
 ];
-export const prompt = s => (s?.p || 'Slow, smooth cinematic camera movement forward. Trees sway gently in a light breeze, thin clouds drift.') + KEEP;
+// Bản an toàn: máy quay khoá cứng, mọi vật đứng yên, chỉ lá cây và mây động nhẹ. App tự thêm chuyển động máy quay sau.
+const SAFE = 'Locked-off static camera on a heavy tripod: no pan, no tilt, no zoom, no drone movement, framing identical from first to last frame. Real-life footage of a completely still scene. The only motion: tree leaves tremble very slightly in a light breeze and thin clouds drift extremely slowly. Every vehicle stays parked and motionless, gates and doors stay closed or open exactly as shown, no people appear, nothing enters or leaves the frame. The building is rigid and perfectly still: every louvre, panel, window, railing, sign and letter stays sharp and unchanged. No flicker, no morphing, no new objects, no text, no cuts. Natural daylight, photorealistic.';
+export const prompt = (s, mode = 'safe') => mode === 'safe' ? SAFE : (s?.p || 'Slow, smooth cinematic camera movement forward. Trees sway gently in a light breeze, thin clouds drift.') + KEEP;
