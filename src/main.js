@@ -279,7 +279,6 @@ function mediaPanel(c) {
   h += `<div class="row"><button id="pickS">${ic('image')}${c.img ? 'Đổi ảnh' : 'Chọn ảnh'}</button><button id="pickV">${ic('film')}${c.type === 'video' ? 'Đổi clip' : 'Thay bằng clip AI'}</button></div>`;
   if (c.type === 'video' && c.still) h += `<button id="toStill">Quay lại ảnh tĩnh</button>`;
   if (c.type === 'image' && A.get(c.img)?.bmp) {
-    h += `<button id="rlOn">${ic('image')}Làm ảnh thật, thêm cây, xe, người</button><p>Dành cho ảnh render còn trống. App soạn câu lệnh để bạn dán vào Google Flow.</p>`;
     if (!c.live) h += `<button id="sgOn" class="go">${ic('leaf')}Làm sống ảnh</button><p>Mây trôi, lá cây lay và xe chạy ngay trên ảnh, công trình giữ nguyên. Không cần AI, không tốn tín dụng.</p>`;
     else { const m = marksOf(c), n = m.trees?.length || 0, sk = skyShare(A.get(c.img).bmp) > 0.005;
       h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<button id="sgAuto">${ic('reload')}Tự tìm lại cây và xe</button><button id="sgOld">${ic('open')}Lấy vùng từ dự án cũ</button><div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
@@ -289,6 +288,9 @@ function mediaPanel(c) {
   const tk = takes.get(c.uid) || []; if (tk.length) h += `<div class="row">${tk.map((id, i) => `<button data-take="${id}" class="${c.type === 'video' && c.img === id ? 'go' : ''}">Lần ${i + 1}</button>`).join('')}</div>`;
   if (!stillOf(c)) return h + '<hr>';
   const jb = jobs.get(c.uid), n = aiSec(c), ends = P.clips.map((x, i) => [x, i]).filter(([x]) => x !== c && stillOf(x));
+  if (c.type === 'image') h += `<label>Việc cần làm trên Google Flow<select id="fl_step">${opt({ real: 'Bước 1: Làm ảnh thật, thêm cây, xe, người', clip: 'Bước 2: Tạo clip chuyển động từ ảnh thật' }, flStep)}</select></label>`;
+  if (c.type === 'image' && flStep === 'real') { const o = rlO();
+    return h + `<div class="rl2">${rlForm(o)}</div><label>Câu lệnh tạo ảnh<textarea id="rl_text" rows="9">${esc(rlTxt.get(c.uid) ?? realPrompt(o))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Sao chép câu lệnh, tải ảnh của cảnh về máy, rồi mở Flow. Bên Flow chọn tạo <b>hình ảnh</b>, không chọn video, rồi thêm ảnh và dán.${+o.ref ? ' Nhớ thêm ảnh thật đã làm xong làm ảnh thứ hai.' : ''} Tải ảnh thật về, bấm Đổi ảnh ở trên.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div><hr>`; }
   h += selF('ai_mode', 'Kiểu clip AI', { safe: 'Ít sai: chỉ lá cây và mây động nhẹ', live: 'Sinh động: máy quay, xe, người chuyển động' }, c.aiMode || 'safe') + ((c.aiMode || 'safe') === 'safe' ? '<p>Bên Flow, đặt cùng một ảnh vào cả ô Bắt đầu và ô Kết thúc để công trình khó bị biến dạng. App tự thêm phóng chậm khi đưa clip vào phim.</p>' : '');
   h += `<label>Câu lệnh cho AI<textarea id="ai_text" rows="6">${esc(c.aiText ?? prompt(s, c.aiMode))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Sao chép câu lệnh, tải ảnh của cảnh về máy, rồi mở Flow. Bên Flow bạn chỉ cần kéo ảnh vào và dán.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div>`;
   return h + `<details id="aiBox" ${aiOpen || jb ? 'open' : ''}><summary>Tạo clip bằng Kling</summary><div>`
@@ -298,11 +300,12 @@ function mediaPanel(c) {
     + (jb ? `<p role="status">${esc(jb.text)}</p>${jb.id ? '<button id="ai_stop">Huỷ yêu cầu</button>' : ''}` : `<button id="ai_go" class="go">${ic('wand')}Tạo clip, khoảng ${(n * K.MODELS[aiQ].usd).toFixed(2).replace('.', ',')} USD</button><p>Ảnh của cảnh được gửi tới fal.ai để xử lý. Giá là ước tính, fal.ai trừ tiền theo giá trên trang của họ.</p>`)
     + `</div></details><hr>`;
 }
+let flStep = 'real'; const aiBoxT = () => $('rl_text') || $('ai_text'); const rlTxt = new Map(); // câu lệnh ảnh người dùng tự sửa, theo cảnh
 /* ---------- Kling ---------- */
 const jobs = new Map(), takes = new Map(); // theo uid của cảnh, để không mất khi hoàn tác
 let aiQ = 'standard', aiOpen = false, keyEdit = false;
 const stillOf = c => c.type === 'image' ? c.img : c.type === 'video' ? c.still : null, aiSec = c => c.aiLen || Math.min(15, Math.max(3, Math.ceil(c.dur + 0.8)));
-const refresh = u => { if (tab === 'scene' && P.clips[sel]?.uid === u && !/ai_text|ai_key/.test(document.activeElement?.id)) panel(); };
+const refresh = u => { if (tab === 'scene' && P.clips[sel]?.uid === u && !/ai_text|ai_key|rl_text/.test(document.activeElement?.id)) panel(); };
 const say = (u, text) => { const j = jobs.get(u); if (j && j.text !== text) { j.text = text; refresh(u); } };
 function aiFrame(c) { // cắt đúng tỉ lệ phim, đúng khung đầu của cảnh
   const r = ratio(), w = Math.round(r >= 1 ? 1920 : 1080), h = Math.round(w / r), [cv, g] = newCv(w, h); g.imageSmoothingQuality = 'high'; drawImageClip(g, w, h, { ...c, move: c.type === 'video' ? c.move0 || 'still' : c.move }, 0, A.get(stillOf(c)).bmp); return new Promise(res => cv.toBlob(res, 'image/jpeg', 0.95));
@@ -388,9 +391,9 @@ $('panel').addEventListener('click', e => {
   })();
   if (b.id === 'sgOld') $('fOld').click(); if (b.id === 'sgAuto') (async () => { endMark(); try { const { o, fail } = await autoMarks([c.img], true); edit(() => { P.alive = { ...P.alive, ...o }; }); const m = o[c.img]; toast(`Tìm được ${m.trees.length} tán cây, ${m.shades.length} bóng cây và ${m.found.length} xe.` + (fail ? ' Bộ nhận diện xe không chạy được trên máy này.' : '')); } catch (e) { toast('Không tìm được. ' + why(e)); } busy(); })();
   if (b.id === 'sgOff') { endMark(); edit(() => { c.live = false; }); } if (b.id === 'sgMk') marking === 'tree' ? endMark() : startMark('tree'); if (b.id === 'sgSh') marking === 'shade' ? endMark() : startMark('shade'); if (b.id === 'sgCar') marking === 'car' ? endMark() : startMark('car');
-  if (b.id === 'rlOn') rlOpen(c); if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
+  if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
   if (b.id === 'goF') (async () => {
-    let ok = true; try { await navigator.clipboard.writeText($('ai_text').value); } catch { $('ai_text').select(); ok = document.execCommand('copy'); }
+    let ok = true; try { await navigator.clipboard.writeText(aiBoxT().value); } catch { aiBoxT().select(); ok = document.execCommand('copy'); }
     const n = `${fname()}-canh-${sel + 1}.jpg`; download(await aiFrame(c), n); const w = open('https://labs.google/fx/tools/flow', '_blank');
     toast((ok ? 'Đã sao chép câu lệnh' : 'Chưa sao chép được câu lệnh, hãy bấm Chép câu lệnh') + ` và tải ${n}.` + (w || /Electron/.test(navigator.userAgent) ? '' : ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'));
   })();
@@ -399,7 +402,7 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.take) edit(() => fitVideo(c, b.dataset.take));
   if (b.id === 'ai_go') aiGo(c); if (b.id === 'ai_chg') { keyEdit = true; panel(); }
   if (b.id === 'ai_stop') { const j = jobs.get(c.uid); jobs.delete(c.uid); K.cancel(j).then(() => toast('Đã huỷ yêu cầu.'), () => toast('Không huỷ được, clip có thể đã bắt đầu dựng và vẫn bị tính tiền.')); panel(); }
-  if (b.id === 'cpP') { const t = $('ai_text'); t.select(); (navigator.clipboard?.writeText(t.value) || Promise.reject()).catch(() => document.execCommand('copy')).then(() => toast('Đã sao chép câu lệnh.')); }
+  if (b.id === 'cpP') { const t = aiBoxT(); t.select(); (navigator.clipboard?.writeText(t.value) || Promise.reject()).catch(() => document.execCommand('copy')).then(() => toast('Đã sao chép câu lệnh.')); }
   if (b.id === 'film') { leaveFree(); pause(); if (sample) { sample = false; hasModel = false; E?.setModel([]); P.name = 'Dự án của tôi'; } edit(() => { P.clips = FILM.map((s, i) => ({ type: 'image', role: i, img: null, move: s.move, amount: 1, fit: 'cover', dur: s.dur, fade: i ? 0.8 : 0, title: s.title ? P.name : '', sub: '', style: s.title ? 'center' : 'lower' })); sel = 0; }); $('panel').scrollTop = 0; seek(startOf(0) + 2); }
   if (b.id === 'autoS') { leaveFree(); edit(() => { P.clips = [...auto(), ...P.clips.filter(c => c.type !== 'model')]; sel = 0; }); seek(0); }
   if (b.id === 'pickM') $('fMusic').click(); if (b.id === 'pickL') $('fLogo').click(); if (b.id === 'rmM') { pause(); edit(() => P.music = null); } if (b.id === 'rmL') edit(() => P.logo = null);
@@ -527,27 +530,34 @@ async function fdBuild() {
 }
 if (FD) {
   $('bFd').hidden = $('wFd').hidden = false; const go = f => f.catch(e => toast('Không đọc được thư mục. ' + why(e))); $('bFd').onclick = $('wFd').onclick = () => { if (exporting) return; pause(); $('fd').hidden = false; $('fdX').focus(); go(fdRead()); }; const shut = () => { fdRun++; $('fd').hidden = true; }; $('fdX').onclick = shut; $('fd').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') shut(); });
-  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdP') { shut(); rlOpen(null); } if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
+  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdP') { shut(); rlOpen(); } if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
   addEventListener('focus', () => { if (!$('fd').hidden && fdL) FD.list().then(l => { if (JSON.stringify(l) !== JSON.stringify(fdL)) go(fdRead(l)); }).catch(() => { }); }); // vừa chép ảnh xong quay lại app thì tự thấy ảnh mới
 }
 
 /* ---------- câu lệnh làm ảnh thật: thêm cây, xe, người vào ảnh render còn trống ---------- */
-let rlC = null; // cảnh đang làm; null khi mở từ hộp thư mục ảnh
 const rlO = () => { let d = {}; try { d = JSON.parse(localStorage.getItem('dv-that') || '{}'); } catch { } return { ...REAL, ...d, ...(P.real || {}) }; };
-function rlOpen(c) {
-  rlC = c; pause(); const o = rlO(), S = (k, n, l) => `<label>${n}<select data-rl="${k}">${opt(l, o[k])}</select></label>`;
-  $('rlB').innerHTML = `<p>${c ? 'Ảnh của cảnh này' : 'Mỗi ảnh gốc'} được Google Flow làm thành ảnh thật. Câu lệnh giữ nguyên công trình và thêm những phần ảnh render còn thiếu.</p><div class="rl3">${S('kind', 'Loại công trình', KINDS)}${S('trees', 'Cây xanh', LEVELS)}${S('cars', 'Xe', LEVELS)}${S('people', 'Người', LEVELS)}</div>`
-    + S('ref', 'Ảnh gửi lên Flow', { 0: 'Góc đầu tiên: chỉ gửi ảnh render', 1: 'Các góc sau: gửi ảnh render trước, ảnh thật đã làm xong thứ hai' }) + `<label>Màu và chữ trên biển hiệu (không bắt buộc)<input type="text" data-rl="note" value="${esc(o.note)}" placeholder="Ví dụ: chữ ABC màu xanh dương, tường xám nhạt, mái trắng"></label>`
-    + `<label>Câu lệnh<textarea id="rlP" rows="10">${esc(realPrompt(o))}</textarea></label><div class="row"><button class="go" id="rlF">${ic('out')}${c ? 'Chép, tải ảnh và mở Flow' : 'Chép và mở Flow'}</button><button id="rlC">${ic('copy')}Chép câu lệnh</button></div>`
-    + `<p>Trong Flow, chọn tạo <b>hình ảnh</b>, thêm ảnh rồi dán câu lệnh. Làm xong góc đầu tiên thì chọn “Các góc sau” để cây, xe và màu ở mọi góc giống nhau. ${c ? 'Tải ảnh thật về rồi bấm Đổi ảnh.' : 'Tải ảnh thật về thư mục Ảnh Flow.'}</p>`;
+function rlForm(o) {
+  const S = (k, n, l) => `<label>${n}<select data-rl="${k}">${opt(l, o[k])}</select></label>`;
+  return `<div class="rl3">${S('kind', 'Loại công trình', KINDS)}${S('trees', 'Cây xanh', LEVELS)}${S('cars', 'Xe', LEVELS)}${S('people', 'Người', LEVELS)}</div>` + S('ref', 'Ảnh gửi lên Flow', { 0: 'Góc đầu tiên: chỉ gửi ảnh render', 1: 'Các góc sau: thêm ảnh thật đã làm xong' }) + `<label>Màu và chữ trên biển hiệu (không bắt buộc)<input type="text" data-rl="note" value="${esc(o.note)}" placeholder="Ví dụ: chữ ABC xanh dương, tường xám nhạt"></label>`;
+}
+function rlSet(e) { // đổi lựa chọn thì soạn lại câu lệnh
+  const k = e.target.dataset.rl; if (!k) return null; const o = { ...rlO(), [k]: /kind|note/.test(k) ? e.target.value : +e.target.value }; P.real = o; try { localStorage.setItem('dv-that', JSON.stringify({ ...o, note: '', ref: 0 })); } catch { } rlTxt.clear(); return realPrompt(o);
+}
+$('panel').addEventListener('input', e => { if (e.target.id === 'rl_text') rlTxt.set(P.clips[sel].uid, e.target.value); const s = rlSet(e); if (s != null) $('rl_text').value = s; });
+$('panel').addEventListener('change', e => { if (e.target.id === 'fl_step') { flStep = e.target.value; panel(); } if (e.target.dataset.rl === 'ref') panel(); });
+function rlOpen() {
+  pause(); const o = rlO();
+  $('rlB').innerHTML = `<p>Mỗi ảnh gốc được Google Flow làm thành ảnh thật. Câu lệnh giữ nguyên công trình và thêm những phần ảnh render còn thiếu.</p>` + rlForm(o)
+    + `<label>Câu lệnh<textarea id="rlP" rows="10">${esc(realPrompt(o))}</textarea></label><div class="row"><button class="go" id="rlF">${ic('out')}Chép và mở Flow</button><button id="rlC">${ic('copy')}Chép câu lệnh</button></div>`
+    + `<p>Trong Flow, chọn tạo <b>hình ảnh</b>, thêm ảnh rồi dán câu lệnh. Làm xong góc đầu tiên thì chọn “Các góc sau” để cây, xe và màu ở mọi góc giống nhau. Tải ảnh thật về thư mục Ảnh Flow.</p>`;
   $('rl').hidden = false; $('rlX').focus();
 }
-const rlShut = () => { $('rl').hidden = true; if (!rlC && FD) $('bFd').click(); };
+const rlShut = () => { $('rl').hidden = true; $('bFd').click(); };
 $('rlX').innerHTML = $('fdX').innerHTML || ic('x'); $('rlX').setAttribute('aria-label', 'Đóng'); $('rlX').onclick = rlShut; $('rl').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') rlShut(); });
-$('rlB').oninput = e => { const k = e.target.dataset.rl; if (!k) return; const o = { ...rlO(), [k]: /kind|note/.test(k) ? e.target.value : +e.target.value }; P.real = o; try { localStorage.setItem('dv-that', JSON.stringify({ ...o, note: '', ref: 0 })); } catch { } $('rlP').value = realPrompt(o); };
+$('rlB').oninput = e => { const s = rlSet(e); if (s != null) $('rlP').value = s; };
 $('rlB').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; let ok = true; try { await navigator.clipboard.writeText($('rlP').value); } catch { $('rlP').select(); ok = document.execCommand('copy'); } let m = ok ? 'Đã sao chép câu lệnh.' : 'Chưa sao chép được, hãy chọn chữ trong ô rồi bấm Ctrl+C.';
-  if (b.id === 'rlF') { if (rlC) { const n = `${fname()}-goc-${P.clips.indexOf(rlC) + 1}.jpg`; download(await aiFrame(rlC), n); m += ` Đã tải ${n}.`; } if (!open('https://labs.google/fx/tools/flow', '_blank') && !/Electron/.test(navigator.userAgent)) m += ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'; } toast(m);
+  if (b.id === 'rlF') { if (!open('https://labs.google/fx/tools/flow', '_blank') && !/Electron/.test(navigator.userAgent)) m += ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'; } toast(m);
 };
 
 /* ---------- lưu / mở ---------- */

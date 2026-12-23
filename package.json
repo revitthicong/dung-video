@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.10.0",
-  "tenBan": "Thêm cây, xe, người",
+  "version": "1.10.1",
+  "tenBan": "Câu lệnh ảnh ngay trong cảnh",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"
