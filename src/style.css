@@ -56,3 +56,4 @@ summary{cursor:pointer;font-weight:600;padding:8px 0}details>div{display:grid;ga
 .rl3{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}#rlB textarea{min-height:200px}
 .rl2{display:grid;gap:12px}
 .fdf select{width:100%;margin-top:6px}
+.lb{margin:0;font-size:13px}.pics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pics button{display:block;padding:3px;text-align:center;border:2px solid transparent;min-height:0}.pics button.on{border-color:#e2583a}.pics img{display:block;width:100%;border-radius:4px}.pics span{font-size:12px}
