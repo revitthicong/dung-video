@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.11.0",
-  "tenBan": "Tự nhận góc ảnh Flow",
+  "version": "1.12.0",
+  "tenBan": "Tạo phim mới từ thư mục ảnh",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"
