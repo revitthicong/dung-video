@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec, Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
 import { FILM, prompt } from './film.js';
+import { realPrompt, REAL, KINDS, LEVELS } from './that.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
 import { sketch, pair, alike } from './folders.js';
@@ -278,6 +279,7 @@ function mediaPanel(c) {
   h += `<div class="row"><button id="pickS">${ic('image')}${c.img ? 'Đổi ảnh' : 'Chọn ảnh'}</button><button id="pickV">${ic('film')}${c.type === 'video' ? 'Đổi clip' : 'Thay bằng clip AI'}</button></div>`;
   if (c.type === 'video' && c.still) h += `<button id="toStill">Quay lại ảnh tĩnh</button>`;
   if (c.type === 'image' && A.get(c.img)?.bmp) {
+    h += `<button id="rlOn">${ic('image')}Làm ảnh thật, thêm cây, xe, người</button><p>Dành cho ảnh render còn trống. App soạn câu lệnh để bạn dán vào Google Flow.</p>`;
     if (!c.live) h += `<button id="sgOn" class="go">${ic('leaf')}Làm sống ảnh</button><p>Mây trôi, lá cây lay và xe chạy ngay trên ảnh, công trình giữ nguyên. Không cần AI, không tốn tín dụng.</p>`;
     else { const m = marksOf(c), n = m.trees?.length || 0, sk = skyShare(A.get(c.img).bmp) > 0.005;
       h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<button id="sgAuto">${ic('reload')}Tự tìm lại cây và xe</button><button id="sgOld">${ic('open')}Lấy vùng từ dự án cũ</button><div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
@@ -386,7 +388,7 @@ $('panel').addEventListener('click', e => {
   })();
   if (b.id === 'sgOld') $('fOld').click(); if (b.id === 'sgAuto') (async () => { endMark(); try { const { o, fail } = await autoMarks([c.img], true); edit(() => { P.alive = { ...P.alive, ...o }; }); const m = o[c.img]; toast(`Tìm được ${m.trees.length} tán cây, ${m.shades.length} bóng cây và ${m.found.length} xe.` + (fail ? ' Bộ nhận diện xe không chạy được trên máy này.' : '')); } catch (e) { toast('Không tìm được. ' + why(e)); } busy(); })();
   if (b.id === 'sgOff') { endMark(); edit(() => { c.live = false; }); } if (b.id === 'sgMk') marking === 'tree' ? endMark() : startMark('tree'); if (b.id === 'sgSh') marking === 'shade' ? endMark() : startMark('shade'); if (b.id === 'sgCar') marking === 'car' ? endMark() : startMark('car');
-  if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
+  if (b.id === 'rlOn') rlOpen(c); if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
   if (b.id === 'goF') (async () => {
     let ok = true; try { await navigator.clipboard.writeText($('ai_text').value); } catch { $('ai_text').select(); ok = document.execCommand('copy'); }
     const n = `${fname()}-canh-${sel + 1}.jpg`; download(await aiFrame(c), n); const w = open('https://labs.google/fx/tools/flow', '_blank');
@@ -503,7 +505,7 @@ function fdDraw(wait, bad) {
   if (!L.goc.path && !L.flow.path) s += `<div class="row"><button class="go" id="fdMake">${ic('plus')}Tạo sẵn 2 thư mục cho dự án này</button></div><p>App tạo một thư mục tên “${esc(P.name)}”, bên trong có “1. Ảnh gốc” và “2. Ảnh Flow”. Bạn chỉ cần chép ảnh vào.</p>`;
   else if (wait) s += '<p>Đang đọc ảnh…</p>';
   else {
-    s += `<div class="row"><button class="go" id="fdGo" ${todo.length ? '' : 'disabled'}>${ic('film')}${todo.length ? `Đưa ${todo.length} ảnh vào phim` : 'Chưa có ảnh mới'}</button><button id="fdR">${ic('reload')}Đọc lại thư mục</button><button id="fdMake">${ic('plus')}Tạo thư mục cho dự án khác</button></div>`;
+    s += `<div class="row"><button class="go" id="fdGo" ${todo.length ? '' : 'disabled'}>${ic('film')}${todo.length ? `Đưa ${todo.length} ảnh vào phim` : 'Chưa có ảnh mới'}</button><button id="fdP">${ic('image')}Câu lệnh làm ảnh thật</button><button id="fdR">${ic('reload')}Đọc lại thư mục</button><button id="fdMake">${ic('plus')}Tạo thư mục cho dự án khác</button></div>`;
     if (bad) s += `<p>Có ${bad} ảnh không đọc được, có thể đang chép dở. Hãy chờ chép xong rồi bấm Đọc lại thư mục.</p>`; if (two && miss) s += `<p>Còn ${miss} góc chưa có ảnh Flow.</p>`; if (!L.flow.files.length) s += '<p>Thư mục Ảnh Flow chưa có ảnh nào. Hãy tải ảnh từ Flow về thư mục này.</p>'; else if (fdP.some(a => a.flows.length > 1)) s += '<p>Góc có nhiều ảnh Flow: bấm vào ảnh bạn muốn dùng.</p>';
     fdP.forEach((a, i) => { s += `<div class="fda"><div>${a.goc ? `<img src="${a.goc.src}" alt=""><small>Gốc: ${esc(a.goc.name)}</small>` : '<small>Không tìm thấy ảnh gốc cùng góc nhìn.</small>'}</div><div class="fdf">${a.flows.map(({ f }) => `<label><input type="radio" name="fd${i}" data-a="${i}" value="${esc(f.name)}" ${fdPick.get(fdName(a)) === f.name ? 'checked' : ''}><img src="${f.src}" alt=""><small>${esc(f.name)}${fdUsed(f) ? '<br>Đã có trong phim' : ''}${f.w < 1900 ? `<br>Ảnh chỉ rộng ${f.w} điểm, nên tải bản 2K` : ''}</small></label>`).join('') || '<small>Chưa có ảnh Flow cho góc này.</small>'}</div></div>`; });
   }
@@ -525,9 +527,28 @@ async function fdBuild() {
 }
 if (FD) {
   $('bFd').hidden = $('wFd').hidden = false; const go = f => f.catch(e => toast('Không đọc được thư mục. ' + why(e))); $('bFd').onclick = $('wFd').onclick = () => { if (exporting) return; pause(); $('fd').hidden = false; $('fdX').focus(); go(fdRead()); }; const shut = () => { fdRun++; $('fd').hidden = true; }; $('fdX').onclick = shut; $('fd').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') shut(); });
-  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
+  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdP') { shut(); rlOpen(null); } if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
   addEventListener('focus', () => { if (!$('fd').hidden && fdL) FD.list().then(l => { if (JSON.stringify(l) !== JSON.stringify(fdL)) go(fdRead(l)); }).catch(() => { }); }); // vừa chép ảnh xong quay lại app thì tự thấy ảnh mới
 }
+
+/* ---------- câu lệnh làm ảnh thật: thêm cây, xe, người vào ảnh render còn trống ---------- */
+let rlC = null; // cảnh đang làm; null khi mở từ hộp thư mục ảnh
+const rlO = () => { let d = {}; try { d = JSON.parse(localStorage.getItem('dv-that') || '{}'); } catch { } return { ...REAL, ...d, ...(P.real || {}) }; };
+function rlOpen(c) {
+  rlC = c; pause(); const o = rlO(), S = (k, n, l) => `<label>${n}<select data-rl="${k}">${opt(l, o[k])}</select></label>`;
+  $('rlB').innerHTML = `<p>${c ? 'Ảnh của cảnh này' : 'Mỗi ảnh gốc'} được Google Flow làm thành ảnh thật. Câu lệnh giữ nguyên công trình và thêm những phần ảnh render còn thiếu.</p><div class="rl3">${S('kind', 'Loại công trình', KINDS)}${S('trees', 'Cây xanh', LEVELS)}${S('cars', 'Xe', LEVELS)}${S('people', 'Người', LEVELS)}</div>`
+    + S('ref', 'Ảnh gửi lên Flow', { 0: 'Góc đầu tiên: chỉ gửi ảnh render', 1: 'Các góc sau: gửi ảnh render trước, ảnh thật đã làm xong thứ hai' }) + `<label>Màu và chữ trên biển hiệu (không bắt buộc)<input type="text" data-rl="note" value="${esc(o.note)}" placeholder="Ví dụ: chữ ABC màu xanh dương, tường xám nhạt, mái trắng"></label>`
+    + `<label>Câu lệnh<textarea id="rlP" rows="10">${esc(realPrompt(o))}</textarea></label><div class="row"><button class="go" id="rlF">${ic('out')}${c ? 'Chép, tải ảnh và mở Flow' : 'Chép và mở Flow'}</button><button id="rlC">${ic('copy')}Chép câu lệnh</button></div>`
+    + `<p>Trong Flow, chọn tạo <b>hình ảnh</b>, thêm ảnh rồi dán câu lệnh. Làm xong góc đầu tiên thì chọn “Các góc sau” để cây, xe và màu ở mọi góc giống nhau. ${c ? 'Tải ảnh thật về rồi bấm Đổi ảnh.' : 'Tải ảnh thật về thư mục Ảnh Flow.'}</p>`;
+  $('rl').hidden = false; $('rlX').focus();
+}
+const rlShut = () => { $('rl').hidden = true; if (!rlC && FD) $('bFd').click(); };
+$('rlX').innerHTML = $('fdX').innerHTML || ic('x'); $('rlX').setAttribute('aria-label', 'Đóng'); $('rlX').onclick = rlShut; $('rl').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') rlShut(); });
+$('rlB').oninput = e => { const k = e.target.dataset.rl; if (!k) return; const o = { ...rlO(), [k]: /kind|note/.test(k) ? e.target.value : +e.target.value }; P.real = o; try { localStorage.setItem('dv-that', JSON.stringify({ ...o, note: '', ref: 0 })); } catch { } $('rlP').value = realPrompt(o); };
+$('rlB').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; let ok = true; try { await navigator.clipboard.writeText($('rlP').value); } catch { $('rlP').select(); ok = document.execCommand('copy'); } let m = ok ? 'Đã sao chép câu lệnh.' : 'Chưa sao chép được, hãy chọn chữ trong ô rồi bấm Ctrl+C.';
+  if (b.id === 'rlF') { if (rlC) { const n = `${fname()}-goc-${P.clips.indexOf(rlC) + 1}.jpg`; download(await aiFrame(rlC), n); m += ` Đã tải ${n}.`; } if (!open('https://labs.google/fx/tools/flow', '_blank') && !/Electron/.test(navigator.userAgent)) m += ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'; } toast(m);
+};
 
 /* ---------- lưu / mở ---------- */
 const fname = () => P.name.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'video';
@@ -539,7 +560,7 @@ $('bSave').onclick = async () => { const st0 = state(), to = await download(proj
 // Tab trong app thi công: app thi công lấy thẳng phim đang mở, xem trước từng khung hình và tự xuất khi cần
 if (HOST) {
   window.dvOpen = b => openProject(b); window.dvDirty = () => dirtyP(); window.dvBlob = () => projBlob(); window.dvSaved = () => saved();
-  window.dvInfo = () => { const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)), [w, h] = dims(); return { n: P.clips.length, name: fname(), dur: Math.max(1, Math.round(total() * P.fps)) / P.fps, w, h, sig: JSON.stringify(P), busy: exporting, scenes: P.clips.map((c, i) => ({ t: Math.round(startOf(i) * 100) / 100, d: c.dur, title: c.title || '', sub: c.sub || '', need: c.need || '' })), bad: !P.clips.length ? 'chưa có cảnh nào' : !hasModel && P.clips.some(c => c.type === 'model') ? `cần nhập lại file mô hình ${P.model.file}` : miss >= 0 ? `cảnh ${miss + 1} chưa có ảnh` : '' }; };
+  window.dvInfo = () => { const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)), [w, h] = dims(); return { n: P.clips.length, name: fname(), dur: Math.max(1, Math.round(total() * P.fps)) / P.fps, w, h, sig: JSON.stringify({ ...P, real: undefined }), busy: exporting, scenes: P.clips.map((c, i) => ({ t: Math.round(startOf(i) * 100) / 100, d: c.dur, title: c.title || '', sub: c.sub || '', need: c.need || '' })), bad: !P.clips.length ? 'chưa có cảnh nào' : !hasModel && P.clips.some(c => c.type === 'model') ? `cần nhập lại file mô hình ${P.model.file}` : miss >= 0 ? `cảnh ${miss + 1} chưa có ảnh` : '' }; };
   window.dvFrame = (g, w, h, t, run) => { const p0 = playing; playing = !!run; try { const q = g ? at(t) : null; syncVideo(q); if (g) { if (hasModel) E.resize(w, h); frame(g, w, h, t, modelFast); } } finally { playing = p0; } touch(); };
   window.dvExport = say => exportVideo(say); window.dvCancel = () => { cancel = true; };
   const b = $('bExport').cloneNode(false); b.id = 'bToSeq'; b.innerHTML = ic('film') + 'Đưa vào video trình tự'; b.title = 'Chèn phim đang mở vào video trình tự, không cần xuất rồi chọn lại file'; $('bExport').classList.remove('go'); $('bExport').after(b); b.onclick = () => HOST.archLive?.();
