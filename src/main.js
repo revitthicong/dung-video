@@ -5,7 +5,7 @@ import { FILM, prompt } from './film.js';
 import { realPrompt, REAL, KINDS, LEVELS } from './that.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
-import { sketch, pair, alike } from './folders.js';
+import { sketch, alike, detail, pair } from './folders.js';
 import { scan } from './auto.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
@@ -497,12 +497,15 @@ const FD = window.dvFolders || (HOST && typeof HOST.api === 'function' ? hostFD(
 const fdKey = (k, f) => `${k}|${f.name}|${f.time}|${f.size}`, fdFrom = () => P.tu ||= {}; // P.tu: ảnh trong dự án lấy từ file nào
 const fdUsed = f => Object.entries(fdFrom()).find(([id, t]) => t.f === f.name && t.m === f.time && P.clips.some(c => c.img === id));
 async function fdLoad(k, f) { // ảnh nhỏ để xem và nét phác để ghép góc
-  const q = fdKey(k, f), dir = fdL[k].path; if (fdPic.get(q)?.dir === dir) return fdPic.get(q); const b = await createImageBitmap(new Blob([await FD.read(k, f.name)])), s = Math.min(1, 480 / b.width), [cv, g] = newCv(Math.round(b.width * s), Math.round(b.height * s)); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, cv.width, cv.height); const o = { dir, src: cv.toDataURL('image/jpeg', .8), sk: sketch(cv), w: b.width, h: b.height }; b.close(); fdPic.set(q, o); return o;
+  const q = fdKey(k, f), dir = fdL[k].path; if (fdPic.get(q)?.dir === dir) return fdPic.get(q); const b = await createImageBitmap(new Blob([await FD.read(k, f.name)])), s = Math.min(1, 480 / b.width), [cv, g] = newCv(Math.round(b.width * s), Math.round(b.height * s)); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, cv.width, cv.height); const o = { dir, src: cv.toDataURL('image/jpeg', .8), dt: detail(cv), key: dir + '|' + q, w: b.width, h: b.height }; b.close(); fdPic.set(q, o); return o;
 }
+const fdHand = () => { try { return JSON.parse(localStorage.getItem('dv-ghep') || '{}'); } catch { return {}; } }; // góc người dùng tự gán, nhớ theo thư mục ảnh Flow
 async function fdRead(list) {
   const run = ++fdRun; fdL = await (list || FD.list()); fdP = []; fdDraw(true); const got = { goc: [], flow: [] }; let bad = 0;
   for (const k of ['goc', 'flow']) for (const f of fdL[k].files) { try { got[k].push({ ...f, ...await fdLoad(k, f) }); } catch { bad++; } if (run !== fdRun) return; }
-  fdP = pair(got.goc, got.flow); const pick = new Map(); for (const a of fdP) { if (!a.flows.length) continue; const n = a.goc?.name || '~' + a.flows[0].f.name, old = fdPick.get(n); pick.set(n, a.flows.some(x => x.f.name === old) ? old : (a.flows.find(x => fdUsed(x.f)) || a.flows[0]).f.name); } fdPick = pick; fdDraw(false, bad);
+  const L2 = await pair(got.goc, got.flow, fdHand()[fdL.flow.path], (i, n) => { if (run !== fdRun) return false; const e = $('fdS'); if (e) e.textContent = `Đang nhận diện góc nhìn: ảnh ${i} / ${n}…`; }); if (!L2 || run !== fdRun) return; fdP = L2;
+  for (const a of fdP) if (a.goc) for (const { f } of a.flows) { const u = fdUsed(f); if (u) u[1].g = a.goc.name; }
+  const pick = new Map(); for (const a of fdP) { if (!a.flows.length) continue; const n = a.goc?.name || '~' + a.flows[0].f.name, old = fdPick.get(n); pick.set(n, a.flows.some(x => x.f.name === old) ? old : (a.flows.find(x => fdUsed(x.f)) || a.flows[0]).f.name); } fdPick = pick; fdDraw(false, bad);
 }
 const fdName = a => a.goc?.name || '~' + a.flows[0].f.name;
 const fdTodo = () => fdP.filter(a => a.flows.length && fdPick.get(fdName(a))).map(a => ({ a, f: a.flows.find(x => x.f.name === fdPick.get(fdName(a))).f })).filter(x => !fdUsed(x.f));
@@ -510,11 +513,11 @@ function fdDraw(wait, bad) {
   const L = fdL, two = L.goc.path && L.flow.path, todo = fdTodo(), miss = fdP.filter(a => a.goc && !a.flows.length).length; let s = '';
   for (const k of ['goc', 'flow']) s += `<div class="fdr"><div><b>${FDN[k][0]}</b><small>${L[k].path ? esc(L[k].path) + (L[k].err ? '<br>Không mở được thư mục này. Hãy chọn lại.' : ` · ${L[k].files.length} ảnh`) : FDN[k][1]}</small></div><button data-pick="${k}">${ic('folder')}${L[k].path ? 'Đổi thư mục' : 'Chọn thư mục'}</button>${FD.open && L[k].path && !L[k].err ? `<button data-open="${k}">${ic('out')}Mở</button>` : '<span></span>'}</div>`;
   if (!L.goc.path && !L.flow.path) s += `<div class="row"><button class="go" id="fdMake">${ic('plus')}Tạo sẵn 2 thư mục cho dự án này</button></div><p>App tạo một thư mục tên “${esc(P.name)}”, bên trong có “1. Ảnh gốc” và “2. Ảnh Flow”. Bạn chỉ cần chép ảnh vào.</p>`;
-  else if (wait) s += '<p>Đang đọc ảnh…</p>';
+  else if (wait) s += '<p id="fdS" role="status">Đang đọc ảnh…</p>';
   else {
     s += `<div class="row"><button class="go" id="fdGo" ${todo.length ? '' : 'disabled'}>${ic('film')}${todo.length ? `Đưa ${todo.length} ảnh vào phim` : 'Chưa có ảnh mới'}</button><button id="fdP">${ic('image')}Câu lệnh làm ảnh thật</button><button id="fdR">${ic('reload')}Đọc lại thư mục</button><button id="fdMake">${ic('plus')}Tạo thư mục cho dự án khác</button></div>`;
-    if (bad) s += `<p>Có ${bad} ảnh không đọc được, có thể đang chép dở. Hãy chờ chép xong rồi bấm Đọc lại thư mục.</p>`; if (two && miss) s += `<p>Còn ${miss} góc chưa có ảnh Flow.</p>`; if (!L.flow.files.length) s += '<p>Thư mục Ảnh Flow chưa có ảnh nào. Hãy tải ảnh từ Flow về thư mục này.</p>'; else if (fdP.some(a => a.flows.length > 1)) s += '<p>Góc có nhiều ảnh Flow: bấm vào ảnh bạn muốn dùng.</p>';
-    fdP.forEach((a, i) => { s += `<div class="fda"><div>${a.goc ? `<img src="${a.goc.src}" alt=""><small>Gốc: ${esc(a.goc.name)}</small>` : '<small>Không tìm thấy ảnh gốc cùng góc nhìn.</small>'}</div><div class="fdf">${a.flows.map(({ f }) => `<label><input type="radio" name="fd${i}" data-a="${i}" value="${esc(f.name)}" ${fdPick.get(fdName(a)) === f.name ? 'checked' : ''}><img src="${f.src}" alt=""><small>${esc(f.name)}${fdUsed(f) ? '<br>Đã có trong phim' : ''}${f.w < 1900 ? `<br>Ảnh chỉ rộng ${f.w} điểm, nên tải bản 2K` : ''}</small></label>`).join('') || '<small>Chưa có ảnh Flow cho góc này.</small>'}</div></div>`; });
+    if (bad) s += `<p>Có ${bad} ảnh không đọc được, có thể đang chép dở. Hãy chờ chép xong rồi bấm Đọc lại thư mục.</p>`; if (two && miss) s += `<p>Còn ${miss} góc chưa có ảnh Flow.</p>`; if (!L.flow.files.length) s += '<p>Thư mục Ảnh Flow chưa có ảnh nào. Hãy tải ảnh từ Flow về thư mục này.</p>'; else if (fdP.some(a => a.flows.length > 1)) s += '<p>Góc có nhiều ảnh Flow: bấm vào ảnh bạn muốn dùng.</p>'; if (two && fdP.some(a => !a.goc)) s += '<p>Ảnh chưa nhận ra góc nằm ở cuối danh sách. Hãy chọn góc ở ô dưới ảnh, app sẽ nhớ.</p>';
+    const gs = fdP.filter(a => a.goc).map(a => a.goc); fdP.forEach((a, i) => { s += `<div class="fda"><div>${a.goc ? `<img src="${a.goc.src}" alt=""><small>Gốc: ${esc(a.goc.name)}</small>` : '<small>Chưa nhận ra góc này. Chọn góc ở ô dưới ảnh.</small>'}</div><div class="fdf">${a.flows.map(({ f, by }) => `<div><label><input type="radio" name="fd${i}" data-a="${i}" value="${esc(f.name)}" ${fdPick.get(fdName(a)) === f.name ? 'checked' : ''}><img src="${f.src}" alt=""><small>${esc(f.name)}${fdUsed(f) ? '<br>Đã có trong phim' : ''}${f.w < 1900 ? `<br>Ảnh chỉ rộng ${f.w} điểm, nên tải bản 2K` : ''}</small></label>${gs.length ? `<select data-gan="${esc(f.name)}" aria-label="Góc của ảnh ${esc(f.name)}">${opt({ ...(a.goc ? {} : { '-': by ? 'Không thuộc góc nào' : 'Chọn góc…' }), ...Object.fromEntries(gs.map(g => ['g' + g.name, 'Góc: ' + g.name.replace(/\.[^.]+$/, '')])), ...(a.goc ? { '-': 'Không thuộc góc nào' } : {}), ...(by === 'tay' ? { '?': 'Để app tự nhận diện' } : {}) }, a.goc ? 'g' + a.goc.name : '-')}</select>` : ''}</div>`).join('') || '<small>Chưa có ảnh Flow cho góc này.</small>'}</div></div>`; });
   }
   $('fdB').innerHTML = s;
 }
@@ -534,7 +537,7 @@ async function fdBuild() {
 }
 if (FD) {
   $('bFd').hidden = $('wFd').hidden = false; const go = f => f.catch(e => toast('Không đọc được thư mục. ' + why(e))); $('bFd').onclick = $('wFd').onclick = () => { if (exporting) return; pause(); $('fd').hidden = false; $('fdX').focus(); go(fdRead()); }; const shut = () => { fdRun++; $('fd').hidden = true; }; $('fdX').onclick = shut; $('fd').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') shut(); });
-  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdP') { shut(); rlOpen(); } if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
+  $('fdB').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) go(FD.pick(b.dataset.pick).then(fdRead)); if (b.dataset.open) go(FD.open(b.dataset.open)); if (b.id === 'fdMake') go(FD.make(P.name).then(fdRead)); if (b.id === 'fdP') { shut(); rlOpen(); } if (b.id === 'fdR') go(fdRead()); if (b.id === 'fdGo') go(fdBuild()); }; $('fdB').onchange = e => { const n = e.target.dataset.gan; if (n != null) { const v = e.target.value, all = fdHand(), k = fdL.flow.path, o = { ...all[k] }; if (v === '?') delete o[n]; else o[n] = v === '-' ? '' : v.slice(1); try { localStorage.setItem('dv-ghep', JSON.stringify({ ...all, [k]: o })); } catch { } if (v[0] === 'g') fdPick.set(v.slice(1), n); const y = $('fdB').scrollTop; go(fdRead(fdL).then(() => { $('fdB').scrollTop = y; })); return; } if (e.target.dataset.a) { fdPick.set(fdName(fdP[e.target.dataset.a]), e.target.value); fdDraw(); } };
   addEventListener('focus', () => { if (!$('fd').hidden && fdL) FD.list().then(l => { if (JSON.stringify(l) !== JSON.stringify(fdL)) go(fdRead(l)); }).catch(() => { }); }); // vừa chép ảnh xong quay lại app thì tự thấy ảnh mới
 }
 
