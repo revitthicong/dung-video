@@ -1,13 +1,14 @@
 /* Các kiểu chuyển cảnh và hiệu ứng mở cảnh. a = cảnh cũ, b = cảnh mới (hai canvas cỡ khung hình), u = 0..1 */
 export const TRANS = { auto: 'Điện ảnh êm (tự chọn)', fade: 'Hoà mờ', dip: 'Tối nhẹ rồi sáng lên', white: 'Loé sáng trắng', light: 'Vệt nắng ấm', blur: 'Nhoè nét rồi rõ', zoom: 'Lao tới', whip: 'Lia máy nhanh', slide: 'Trượt khung lớp', lines: 'Mành kiến trúc', iris: 'Mở khung từ giữa', wipe: 'Quét mềm', cut: 'Cắt thẳng' };
-export const INTRO = { '': 'Không', sketch: 'Nét vẽ tay thành ảnh thật', blue: 'Bản vẽ xanh thành ảnh thật' };
+export const INTRO = { '': 'Không', dawn: 'Bình minh: nắng quét qua công trình', fog: 'Sương sớm tan dần', mono: 'Đen trắng lên màu', focus: 'Mờ ảo rồi nét dần' };
 // t: kiểu nối giữa hai ảnh khác nhau, lần lượt; same: nối hai cảnh cùng ảnh; k: hệ số thời lượng
+export const OLD = { sketch: 'fog', blue: 'dawn', ve: 'ke', xanh: 'nang' }; // kiểu nét vẽ của bản 1.16 đã bỏ
 export const STYLE = {
   em: { n: 'Điện ảnh êm', t: ['auto'], same: 'auto', fade: .9, k: 1, grade: .6 },
   sang: { n: 'Sang trọng: chậm, vệt nắng, khung điện ảnh', t: ['light', 'dip', 'blur'], same: 'auto', fade: 1.5, k: 1.15, grade: .75, bars: 1 },
   dong: { n: 'Năng động: nhịp nhanh, lao tới, lia máy', t: ['zoom', 'whip', 'slide'], same: 'zoom', fade: .7, k: .75, grade: .7 },
-  ve: { n: 'Bản vẽ thành công trình', t: ['lines', 'iris'], same: 'auto', fade: 1.1, k: 1.1, grade: .6, intro: 'sketch' },
-  xanh: { n: 'Kỹ thuật: bản vẽ xanh, mành trượt', t: ['slide', 'lines', 'iris'], same: 'auto', fade: .9, k: 1, grade: .65, intro: 'blue' },
+  nang: { n: 'Bình minh: nắng quét, vệt sáng ấm', t: ['light', 'iris'], same: 'auto', fade: 1.2, k: 1.1, grade: .75, intro: ['dawn'] },
+  ke: { n: 'Kể chuyện: sương tan, đen trắng lên màu', t: ['blur', 'dip', 'lines'], same: 'auto', fade: 1.2, k: 1.1, grade: .65, intro: ['fog', 'mono', 'dawn', 'focus'] },
 };
 const cl = v => Math.min(1, Math.max(0, v)), soft = u => { u = cl(u); return u * u * u * (u * (6 * u - 15) + 10); }, io = u => (u = cl(u), u < .5 ? 8 * u ** 4 : 1 - (-2 * u + 2) ** 4 / 2);
 const many = (g, n, f) => { for (let k = 0; k < n; k++) { g.globalAlpha = 1 / (k + 1); f(n > 1 ? k / (n - 1) - .5 : 0); } g.globalAlpha = 1; }; // chồng nhiều lần vẽ thành nhoè chuyển động
@@ -23,27 +24,32 @@ export function mix(g, W, H, a, b, u, kind) {
   else if (kind === 'slide') { const e = soft(u), x = (1 - e) * W; g.drawImage(a, -.28 * W * e, 0); g.fillStyle = `rgba(0,0,0,${.45 * e})`; g.fillRect(0, 0, x, H); const q = g.createLinearGradient(x - W * .06, 0, x, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = q; g.fillRect(x - W * .06, 0, W * .06, H); g.beginPath(); g.rect(x, 0, W, H); g.clip(); g.drawImage(b, x * .28, 0); }
   else if (kind === 'lines') { const N = W > H ? 14 : 8, w = W / N; g.drawImage(a, 0, 0); for (let i = 0; i < N; i++) { const e = soft((u - i / N * .5) / .5); if (e <= 0) continue; const x = Math.round(i * w), x1 = Math.round((i + 1) * w), k = (x1 - x) * e; g.drawImage(b, x, 0, k, H, x, 0, k, H); if (e < 1) { g.fillStyle = `rgba(0,0,0,${.35 * (1 - e)})`; g.fillRect(x, 0, k, H); g.fillStyle = `rgba(255,255,255,${.75 * Math.sin(Math.PI * e)})`; g.fillRect(x + k - W / 960, 0, W / 960, H); } } }
   else if (kind === 'iris') { const e = soft(u), s = 1.14 - .14 * e; g.drawImage(a, W * -.03 * e, H * -.03 * e, W * (1 + .06 * e), H * (1 + .06 * e)); g.fillStyle = `rgba(0,0,0,${.5 * e})`; g.fillRect(0, 0, W, H); const k = e, w = W * k, h = H * Math.min(1, k * 1.0), x = (W - w) / 2, y = (H - h) / 2; if (w > 1) { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(b, W * (1 - s) / 2, H * (1 - s) / 2, W * s, H * s); g.restore(); g.strokeStyle = `rgba(255,255,255,${.9 * cl((1 - e) * 4)})`; g.lineWidth = W / 640; g.strokeRect(x, y, w, h); } }
+  else if (kind === 'night') dusk(g, W, H, a, b, u);
   g.restore();
 }
-export const isMix = k => /^(white|light|blur|zoom|whip|slide|lines|iris)$/.test(k);
+export const isMix = k => /^(night|white|light|blur|zoom|whip|slide|lines|iris)$/.test(k);
 
-/* ---------- mở cảnh: nét vẽ hiện dần, rồi thành ảnh thật ---------- */
-const arts = new WeakMap(), PAPER = { sketch: [244, 241, 234], blue: [16, 48, 84] }, INK = { sketch: [44, 48, 54], blue: [214, 233, 250] };
-function art(bmp, kind) {
-  let m = arts.get(bmp); if (!m) arts.set(bmp, m = {}); if (m[kind]) return m[kind];
-  const s = Math.min(1, 1920 / bmp.width), w = Math.round(bmp.width * s), h = Math.round(bmp.height * s), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.filter = 'blur(1.1px)'; g.drawImage(bmp, 0, 0, w, h); g.filter = 'none';
-  const I = g.getImageData(0, 0, w, h), D = I.data, L = new Float32Array(w * h), P = PAPER[kind], K = INK[kind]; for (let i = 0; i < w * h; i++) L[i] = D[i * 4] * .3 + D[i * 4 + 1] * .59 + D[i * 4 + 2] * .11;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, l = x ? i - 1 : i, r = x < w - 1 ? i + 1 : i, u = y ? w : 0, d = y < h - 1 ? w : 0, gx = L[r - u] + 2 * L[r] + L[r + d] - L[l - u] - 2 * L[l] - L[l + d], gy = L[l + d] + 2 * L[i + d] + L[r + d] - L[l - u] - 2 * L[i - u] - L[r - u]; let e = cl((Math.hypot(gx, gy) / (40 + L[i] * .55) - .22) / .75); e = e * e * (3 - 2 * e) * .92; const t = kind === 'sketch' ? (1 - L[i] / 255) * .16 : L[i] / 255 * .13; e = Math.max(e, t); for (let c = 0; c < 3; c++) D[i * 4 + c] = P[c] + (K[c] - P[c]) * e; D[i * 4 + 3] = 255; }
-  g.putImageData(I, 0, 0); if (kind === 'blue') { g.strokeStyle = 'rgba(190,220,250,.13)'; g.lineWidth = 1; const n = w / 32; g.beginPath(); for (let x = n; x < w; x += n) { g.moveTo(x, 0); g.lineTo(x, h); } for (let y = n; y < h; y += n) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke(); }
-  return m[kind] = cv;
+/* ---------- mở cảnh: vẽ thêm lên ảnh thật rồi tan dần, ảnh luôn giữ nguyên ---------- */
+let ov, og, fogs;
+const layer = (W, H) => { if (!ov) { ov = document.createElement('canvas'); og = ov.getContext('2d'); } if (ov.width !== W || ov.height !== H) { ov.width = W; ov.height = H; } og.globalCompositeOperation = 'source-over'; og.globalAlpha = 1; og.filter = 'none'; og.clearRect(0, 0, W, H); return og; };
+const fogTex = () => { if (fogs) return fogs; let z = 7; const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647; return fogs = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = 768; c.height = 432; const g = c.getContext('2d'); for (let n = 0; n < 150; n++) { const x = rnd() * 768, y = 432 * (.1 + .9 * rnd()), r = 30 + rnd() * 105, a = .05 + rnd() * .16, q = (X) => { g.setTransform(1, 0, 0, .5, 0, y * .5); const d = g.createRadialGradient(X, y, 0, X, y, r); d.addColorStop(0, `rgba(247,249,251,${a})`); d.addColorStop(1, 'rgba(247,249,251,0)'); g.fillStyle = d; g.fillRect(X - r, y - r, 2 * r, 2 * r); }; q(x); if (x < r) q(x + 768); if (x > 768 - r) q(x - 768); } return c; }); }; // nối liền hai mép để trôi không lộ vết
+// trời tối dần, rồi đèn trong ảnh đêm bật lên từng khu
+const DAY = [[0, 255, 255, 255], [.2, 255, 214, 176], [.38, 150, 122, 150], [.55, 40, 52, 92]], CX = 32, CY = 18; let lamps, lg, order;
+function dusk(g, W, H, a, b, u) {
+  g.drawImage(a, 0, 0); let i = 0; while (i < 2 && u > DAY[i + 1][0]) i++; const p = DAY[i], q = DAY[i + 1], k = soft((u - p[0]) / (q[0] - p[0])) * .5 + cl((u - p[0]) / (q[0] - p[0])) * .5; g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${[1, 2, 3].map(n => Math.round(p[n] + (q[n] - p[n]) * k))})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+  const v = soft((u - .3) / .28); if (v > 0) { const o = layer(W, H); o.drawImage(b, 0, 0); if (u < .98) { o.globalCompositeOperation = 'darken'; o.fillStyle = 'rgb(66,74,104)'; o.fillRect(0, 0, W, H); } g.globalAlpha = v; g.drawImage(ov, 0, 0); g.globalAlpha = 1; } // ảnh đêm lúc đèn còn tắt
+  if (u <= .5) return; if (!lamps) { lamps = document.createElement('canvas'); lamps.width = CX; lamps.height = CY; lg = lamps.getContext('2d'); let z = 11; order = Array.from({ length: CX * CY }, (_, n) => { z = (z * 16807) % 2147483647; return .72 * z / 2147483647 + .28 * (1 - Math.floor(n / CX) / CY); }); }
+  const I = lg.createImageData(CX, CY); order.forEach((t, n) => { I.data[n * 4 + 3] = 255 * soft((u - .5 - .34 * t) / .15); }); lg.putImageData(I, 0, 0); const o = layer(W, H); o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(lamps, 0, 0, W, H); o.globalCompositeOperation = 'source-in'; o.drawImage(b, 0, 0); g.drawImage(ov, 0, 0);
 }
-export const warm = (bmp, kind) => { if (bmp && PAPER[kind]) art(bmp, kind); };
-let ov, og;
-export function intro(g, W, H, kind, bmp, x, y, w, h, l, dur) {
-  const D = Math.min(3.4, dur * .62); if (l >= D || !PAPER[kind]) return; if (!ov) { ov = document.createElement('canvas'); og = ov.getContext('2d'); } if (ov.width !== W || ov.height !== H) { ov.width = W; ov.height = H; }
-  og.globalCompositeOperation = 'source-over'; og.imageSmoothingQuality = 'high'; og.clearRect(0, 0, W, H); og.drawImage(art(bmp, kind), x, y, w, h);
-  const p = soft(l / (D * .55)), q = soft((l - D * .42) / (D * .58)), c = PAPER[kind].join(), b = .22;
-  if (p < 1) { const X = (1 + 2 * b) * p - b, q1 = og.createLinearGradient((X - b) * W, 0, (X + b) * W, H * .25); q1.addColorStop(0, `rgba(${c},0)`); q1.addColorStop(1, `rgba(${c},1)`); og.fillStyle = q1; og.fillRect(0, 0, W, H); }
-  if (q > 0) { const Y = 1 + b - (1 + 2 * b) * q, q2 = og.createLinearGradient(0, (Y - b) * H, W * .06, (Y + b) * H); for (let n = 0; n <= 6; n++) q2.addColorStop(n / 6, `rgba(0,0,0,${soft(n / 6)})`); og.globalCompositeOperation = 'destination-out'; og.fillStyle = q2; og.fillRect(0, 0, W, H); }
-  g.drawImage(ov, 0, 0);
-}
+const OPEN = {
+  dawn(g, W, H, u, l) { // trời còn xanh thẫm, nắng ấm quét dần từ một phía
+    const o = layer(W, H), e = soft(u / .92), b = .5, X = -b + (1 + 2 * b) * e; o.fillStyle = '#16294a'; o.fillRect(0, 0, W, H); const m = o.createLinearGradient((X - b) * W, 0, (X + b) * W, H * .3); for (let n = 0; n <= 8; n++) m.addColorStop(n / 8, `rgba(0,0,0,${1 - soft(n / 8)})`); o.globalCompositeOperation = 'destination-out'; o.fillStyle = m; o.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1 - soft((u - .55) / .45) * .6; g.drawImage(ov, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'screen'; const k = Math.sin(Math.PI * cl(u)) ** 1.2; for (const [x, y, r, c, v] of [[X, -.05, .75, '255,170,90', .62], [X - .12, .55, .5, '255,196,130', .28]]) { const q = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W); q.addColorStop(0, `rgba(${c},${v * k})`); q.addColorStop(.45, `rgba(${c},${v * k * .32})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, W, H); } },
+  fog(g, W, H, u, l) { // sương sớm trôi rồi tan
+    const k = 1 - soft(u), v = 1 - soft(u / .8); g.fillStyle = `rgba(238,243,247,${.82 * v})`; g.fillRect(0, 0, W, H); const [a, b] = fogTex(); for (const [c, s, sp, y, al] of [[a, 1.5, .035, -.1, 1], [b, 2.3, -.06, -.45, .9]]) { const w = W * s, h = H * s; let x = (l * sp * W) % w; if (x > 0) x -= w; g.globalAlpha = Math.min(1, k * al * 1.15); for (; x < W; x += w) g.drawImage(c, x, H * (y - .18 * u), w, h); } g.globalAlpha = 1; },
+  mono(g, W, H, u) { // đen trắng, màu loang dần
+    const o = layer(W, H); o.filter = 'grayscale(1) contrast(1.12) brightness(.94)'; o.drawImage(g.canvas, 0, 0, W, H, 0, 0, W, H); o.filter = 'none'; const e = soft((u - .18) / .82), r = 1.25 * W * e, q = o.createRadialGradient(W / 2, H * .58, Math.max(0, r - W * .42), W / 2, H * .58, Math.max(1, r)); for (let n = 0; n <= 8; n++) q.addColorStop(n / 8, `rgba(0,0,0,${1 - soft(n / 8)})`); if (e > 0) { o.globalCompositeOperation = 'destination-out'; o.fillStyle = q; o.fillRect(0, 0, W, H); } g.drawImage(ov, 0, 0); },
+  focus(g, W, H, u) { // mờ ảo rồi nét dần
+    const r = W / 42 * (1 - soft(u / .85)); if (r < .35) return; const o = layer(W, H), s = 1 + 4.2 * r / W; o.filter = `blur(${r.toFixed(2)}px) brightness(${(1 + .12 * r / (W / 42)).toFixed(3)})`; o.drawImage(g.canvas, 0, 0, W, H, W * (1 - s) / 2, H * (1 - s) / 2, W * s, H * s); o.filter = 'none'; g.globalAlpha = Math.min(1, r / 1.5); g.drawImage(ov, 0, 0); },
+};
+export function intro(g, W, H, kind, l, dur) { const D = Math.min(3.2, dur * .6), f = OPEN[kind]; if (!f || l >= D) return; g.save(); f(g, W, H, l / D, l); g.restore(); }

@@ -1,7 +1,7 @@
 {
   "name": "dung-video",
-  "version": "1.16.0",
-  "tenBan": "Kiểu phim và chuyển cảnh mới",
+  "version": "1.17.0",
+  "tenBan": "Kết phim ban đêm",
   "description": "Dựng video dự án từ mô hình 3D, ảnh render và clip AI",
   "scripts": {
     "build": "node build.mjs"

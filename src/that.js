@@ -34,3 +34,10 @@ export function realPrompt(o = {}) {
     `Sunlight from the same direction as in the first image, neutral colours, soft thin clouds. ${not.length ? `Do not add ${not.join(' or ')}. ` : ''}No added text, no CGI look, no HDR.`,
   ].filter(Boolean).join('\n\n');
 }
+export function nightPrompt() { // ảnh ngày đã thật -> cùng góc đó lúc tối, để kết phim
+  return ['Edit this photograph so the SAME view is seen at night, about 40 minutes after sunset. It must overlay the original exactly, because the two images are cross-faded in a film.',
+    'LOCKED, copy exactly: camera position, framing, zoom, horizon, building shape, every window, door, panel, sign and its lettering, fence, gate, roads and road markings, trees, and every vehicle and person in the same place.',
+    'CHANGE ONLY THE LIGHT: deep blue evening sky, no sunlight and no sun shadows. Warm white interior light glows through most of the existing windows and glass, a few stay dark. The existing sign is softly lit. Wall lights and canopy lights wash the facade and entrances. Slim street lamps along the existing roads give warm pools of light on the asphalt. Moving vehicles have headlights and tail lights on.',
+    'The building stays clearly readable, not black: natural long-exposure exposure with detail in walls, trees and ground. Edges sharp and straight.',
+    'No new buildings, no added text, no fireworks, no moon, no neon colours, no CGI look, no HDR.'].join('\n\n');
+}
