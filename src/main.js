@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec, Input, BlobSource, ALL_FORMATS, CanvasSink } from 'mediabunny';
 import { FILM, prompt } from './film.js';
-import { realPrompt, REAL, KINDS, LEVELS } from './that.js';
+import { realPrompt, carPrompt, REAL, KINDS, LEVELS } from './that.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
 import { sketch, alike, detail, pair } from './folders.js';
-import { scan } from './auto.js';
+import { runs, scan } from './auto.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
 
@@ -172,8 +172,13 @@ const wake = async cs => { // tìm vùng trời trước để lúc phát không
   const bs = [...new Set(cs.filter(c => c.live && c.type === 'image').map(c => A.get(c.img)?.bmp).filter(Boolean))]; for (const [i, b] of bs.entries()) { await busy('Đang tìm vùng trời', bs.length > 1 ? `Ảnh ${i + 1} / ${bs.length}` : ''); skyShare(b); }
 };
 
+const carNote = ids => { // nói rõ ảnh nào có xe chạy, ảnh nào cần thêm xe
+  const L = [...new Set(ids)].filter(id => A.get(id)?.bmp), on = L.filter(id => P.alive?.[id]?.cars?.length), no = L.filter(id => !on.includes(id)), nm = no.map(id => P.clips.findIndex(c => c.img === id) + 1).filter(Boolean);
+  return on.length === L.length ? `Mọi ảnh đều có xe chạy.` : `${on.length} / ${L.length} ảnh có xe chạy.` + (nm.length ? ` Cảnh ${nm.join(', ')} chưa có xe chạy trên đường: chọn cảnh, mở “Việc cần làm trên Google Flow” và chọn “Thêm xe chạy vào ảnh đã thật”. Nếu ảnh đã có xe, bấm Cho xe chạy để tự kéo hướng.` : '');
+};
 const autoMarks = async (ids, force) => { // tự tìm cây, bóng cây, xe. Ảnh đã khoanh thì giữ nguyên
-  const L = ids.filter(id => A.get(id)?.bmp && (force || !(P.alive?.[id]?.trees?.length || P.alive?.[id]?.cars?.length || P.alive?.[id]?.auto))), o = {}; let fail = ''; for (const [i, id] of L.entries()) { await busy('Đang tìm cây và xe', `Ảnh ${i + 1} / ${L.length}`); const m = await scan(A.get(id).bmp); fail ||= m.fail; o[id] = { ...(P.alive?.[id] || {}), trees: m.trees, shades: m.shades, found: m.found, auto: 1 }; } return { o, fail };
+  const L = ids.filter(id => A.get(id)?.bmp && (force || !(P.alive?.[id]?.trees?.length || P.alive?.[id]?.cars?.length || P.alive?.[id]?.auto))), o = {}; let fail = ''; for (const [i, id] of L.entries()) { await busy('Đang tìm cây và xe', `Ảnh ${i + 1} / ${L.length}`); const m = await scan(A.get(id).bmp); fail ||= m.fail; o[id] = { ...(P.alive?.[id] || {}), trees: m.trees, shades: m.shades, found: m.found, auto: 1, run: 1, ...(P.alive?.[id]?.cars?.length ? {} : { cars: m.cars }) }; }
+  for (const id of ids) { const m = P.alive?.[id]; if (!o[id] && m?.found?.length && !m.cars?.length && !m.run && A.get(id)?.bmp) o[id] = { ...m, run: 1, cars: runs(A.get(id).bmp, m.found) }; } return { o, fail };
 };
 async function oldMarks(f) { // chép vùng đã khoanh từ dự án cũ sang các ảnh giống hệt
   await busy('Đang đọc dự án cũ'); try { const d = JSON.parse(await f.text()); if (d.app !== 'dung-video') throw new Error('Đây không phải file dự án của app.'); const o = {}, sk = {}, best = {}, mine = [...new Set(P.clips.filter(c => c.type === 'image' && A.get(c.img)?.bmp).map(c => c.img))];
@@ -285,14 +290,16 @@ function mediaPanel(c) {
   if (c.type === 'image' && A.get(c.img)?.bmp) {
     if (!c.live) h += `<button id="sgOn" class="go">${ic('leaf')}Làm sống ảnh</button><p>Mây trôi, lá cây lay và xe chạy ngay trên ảnh, công trình giữ nguyên. Không cần AI, không tốn tín dụng.</p>`;
     else { const m = marksOf(c), n = m.trees?.length || 0, sk = skyShare(A.get(c.img).bmp) > 0.005;
-      h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<button id="sgAuto">${ic('reload')}Tự tìm lại cây và xe</button><button id="sgOld">${ic('open')}Lấy vùng từ dự án cũ</button><div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
+      h += `<h2>Làm sống ảnh</h2><label class="ck"><input type="checkbox" id="sg_sky" ${m.sky !== false && sk ? 'checked' : ''} ${sk ? '' : 'disabled'}>Mây trôi</label>${sk ? '' : '<p>Không tìm thấy vùng trời nối tới mép trên của ảnh.</p>'}<button id="sgMk" class="${n ? '' : 'go'}">${ic('leaf')}${n ? `Sửa tán cây (${n})` : 'Khoanh tán cây'}</button><button id="sgSh">${ic('shade')}${m.shades?.length ? `Sửa bóng cây (${m.shades.length})` : 'Khoanh bóng cây'}</button><button id="sgCar">${ic('car')}${m.cars?.length ? `Sửa xe chạy (${m.cars.length})` : 'Cho xe chạy'}</button>` + (m.cars || []).map((k, i) => `<details ${carOpen === i ? 'open' : ''} data-car="${i}"><summary>Xe ${i + 1}</summary><div>${k.b ? '' : '<p>Xe này khoanh theo cách cũ nên bóng chưa tách riêng. Hãy xoá rồi khoanh lại.</p>'}` + rng(`car${i}_sec`, 'Số giây chạy tới nơi', 2, 20, 0.5, k.sec, ' giây') + rng(`car${i}_back`, 'Xuất phát lùi lại', 0, 1.5, 0.05, k.back || 0) + rng(`car${i}_s`, 'Cỡ xe khi tới nơi', 0.3, 3, 0.05, k.s, '×') + selF(`car${i}_fill`, 'Vá nền sau xe', { auto: 'Tự chọn', front: 'Lấy nền phía trước xe', back: 'Lấy nền phía sau xe' }, k.fill || 'auto') + `<div class="row"><button data-flip="${i}">${ic('reload')}Đổi chiều chạy</button><button data-rmcar="${i}">${ic('x')}Cho xe này đứng yên</button></div>` + '</div></details>').join('') + rng('sg_k', 'Độ mạnh của gió', 0.3, 3, 0.1, c.liveK ?? 1) + `<button id="sgAuto">${ic('reload')}Tự tìm lại cây và xe</button><button id="sgRun">${ic('car')}Cho xe tự chạy ở mọi ảnh</button><button id="sgOld">${ic('open')}Lấy vùng từ dự án cũ</button><div class="row"><button id="sgAll">${ic('copy')}Bật cho mọi cảnh ảnh</button><button id="sgOff">Tắt</button></div>`; }
     h += '<hr>';
   }
   if (s && !s.ai) h += '<p>Cảnh này nên giữ ảnh tĩnh để chi tiết đúng thiết kế.</p>';
   const tk = takes.get(c.uid) || []; if (tk.length) h += `<div class="row">${tk.map((id, i) => `<button data-take="${id}" class="${c.type === 'video' && c.img === id ? 'go' : ''}">Lần ${i + 1}</button>`).join('')}</div>`;
   if (!stillOf(c)) return h + '<hr>';
   const jb = jobs.get(c.uid), n = aiSec(c), ends = P.clips.map((x, i) => [x, i]).filter(([x]) => x !== c && stillOf(x));
-  if (c.type === 'image') h += `<label>Việc cần làm trên Google Flow<select id="fl_step">${opt({ real: 'Bước 1: Làm ảnh thật, thêm cây, xe, người', clip: 'Bước 2: Tạo clip chuyển động từ ảnh thật' }, flStep)}</select></label>`;
+  if (c.type === 'image') h += `<label>Việc cần làm trên Google Flow<select id="fl_step">${opt({ real: 'Bước 1: Làm ảnh thật, thêm cây, xe, người', cars: 'Thêm xe chạy vào ảnh đã thật', clip: 'Bước 2: Tạo clip chuyển động từ ảnh thật' }, flStep)}</select></label>`;
+  if (c.type === 'image' && flStep === 'cars') { const o = rlO();
+    return h + `<div class="rl3"><label>Loại công trình<select data-rl="kind">${opt(KINDS, o.kind)}</select></label><label>Số xe<select data-rl="cars">${opt({ 1: LEVELS[1], 2: LEVELS[2], 3: LEVELS[3] }, Math.max(1, o.cars))}</select></label></div><label>Câu lệnh thêm xe<textarea id="rl_text" rows="9">${esc(carPrompt(o))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Dùng khi ảnh đã thật nhưng đường còn trống. Bên Flow chọn tạo <b>hình ảnh</b>, thêm ảnh của cảnh này và dán. Tải ảnh về, bấm Đổi ảnh ở trên, rồi bấm Cho xe tự chạy ở mọi ảnh.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div><hr>`; }
   if (c.type === 'image' && flStep === 'real') { const o = rlO();
     return h + `<div class="rl2">${rlForm(o)}</div><label>Câu lệnh tạo ảnh<textarea id="rl_text" rows="9">${esc(rlTxt.get(c.uid) ?? realPrompt(o))}</textarea></label><button id="goF" class="go">${ic('out')}Chuyển sang Google Flow</button><p>Sao chép câu lệnh, tải ảnh của cảnh về máy, rồi mở Flow. Bên Flow chọn tạo <b>hình ảnh</b>, không chọn video, rồi thêm ảnh và dán.${+o.ref ? ' Nhớ thêm ảnh thật đã làm xong làm ảnh thứ hai.' : ''} Tải ảnh thật về, bấm Đổi ảnh ở trên.</p><div class="row"><button id="cpP">${ic('copy')}Chép câu lệnh</button><button id="dlS">${ic('save')}Tải ảnh</button></div><hr>`; }
   h += selF('ai_mode', 'Kiểu clip AI', { safe: 'Ít sai: chỉ lá cây và mây động nhẹ', live: 'Sinh động: máy quay, xe, người chuyển động' }, c.aiMode || 'safe') + ((c.aiMode || 'safe') === 'safe' ? '<p>Bên Flow, đặt cùng một ảnh vào cả ô Bắt đầu và ô Kết thúc để công trình khó bị biến dạng. App tự thêm phóng chậm khi đưa clip vào phim.</p>' : '');
@@ -394,6 +401,9 @@ $('panel').addEventListener('click', e => {
     toast(broken() ? 'Máy này không chạy được hiệu ứng, ảnh vẫn đứng yên.' : b.id === 'sgAll' ? `Đã bật cho ${cs.length} cảnh. Mỗi ảnh chỉ cần khoanh cây một lần.` : 'Đã bật. Bấm phát để xem, và khoanh tán cây nếu ảnh có cây.');
   })();
   if (b.id === 'sgOld') $('fOld').click(); if (b.id === 'sgAuto') (async () => { endMark(); try { const { o, fail } = await autoMarks([c.img], true); edit(() => { P.alive = { ...P.alive, ...o }; }); const m = o[c.img]; toast(`Tìm được ${m.trees.length} tán cây, ${m.shades.length} bóng cây và ${m.found.length} xe.` + (fail ? ' Bộ nhận diện xe không chạy được trên máy này.' : '')); } catch (e) { toast('Không tìm được. ' + why(e)); } busy(); })();
+  if (b.id === 'sgRun') (async () => { endMark(); const ids = [...new Set(P.clips.filter(x => x.type === 'image' && A.get(x.img)?.bmp && !P.alive?.[x.img]?.cars?.length).map(x => x.img))]; try { const o = {}; let i = 0; for (const id of ids) { await busy('Đang tìm xe trên đường', `Ảnh ${++i} / ${ids.length}`); const s = await scan(A.get(id).bmp), old = P.alive?.[id]; o[id] = { ...(old || {}), found: s.found, cars: s.cars, run: 1, auto: 1, trees: old?.trees || s.trees, shades: old?.shades || s.shades }; }
+    edit(() => { P.alive = { ...P.alive, ...o }; for (const x of P.clips) if (o[x.img]?.cars.length) x.live = true; }); await wake(P.clips); toast(carNote(P.clips.map(x => x.img))); } catch (e) { toast('Không tìm được xe. ' + why(e)); } busy(); })();
+  if (b.dataset.flip != null || b.dataset.rmcar != null) edit(() => { const L = P.alive[c.img].cars, i = +(b.dataset.flip ?? b.dataset.rmcar), k = L[i]; if (b.dataset.rmcar != null) L.splice(i, 1); else { const [x, y] = mid(k.p), R = v => Math.round(v * 1e4) / 1e4; k.to = [R(2 * x - k.to[0]), R(2 * y - k.to[1])]; k.s = Math.round(Math.min(3, Math.max(.3, 2 - k.s)) * 100) / 100; } });
   if (b.id === 'sgOff') { endMark(); edit(() => { c.live = false; }); } if (b.id === 'sgMk') marking === 'tree' ? endMark() : startMark('tree'); if (b.id === 'sgSh') marking === 'shade' ? endMark() : startMark('shade'); if (b.id === 'sgCar') marking === 'car' ? endMark() : startMark('car');
   if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
   if (b.id === 'goF') (async () => {
@@ -468,8 +478,7 @@ async function autoFilm() {
     });
     const end = cs[0]; cs.push(...P.clips.filter(c => c.type !== 'image'), { ...base, img: imgs[0], from: end.to, to: [.5, .5, 1], dur: 7, title: name, sub, style: 'center' }); await wake(cs); const { o: mk, fail } = await autoMarks(imgs);
     edit(() => { if (name) P.name = name; P.clips = cs; P.alive = { ...P.alive, ...mk }; P.clips[0].fade = 0; P.grade = .6; sel = 0; tab = 'scene'; }); seek(1);
-    toast(`Đã dựng ${cs.length} cảnh, dài ${Math.round(total())} giây, từ ${imgs.length} ảnh. Mây và cây đã động.${fail ? ' Bộ nhận diện xe không chạy được, hãy khoanh xe ở mục Làm sống ảnh.' : ''}`);
-    const G = imgs.filter(id => P.alive[id]?.found?.length && !P.alive[id].cars?.length); if (G.length) { guide = { L: G, i: 0 }; guideTo(0); }
+    toast(`Đã dựng ${cs.length} cảnh, dài ${Math.round(total())} giây, từ ${imgs.length} ảnh. ${carNote(imgs)}${fail ? ' Bộ nhận diện xe không chạy được, hãy khoanh xe ở mục Làm sống ảnh.' : ''}`);
   } catch (e) { toast('Không dựng được phim. ' + why(e)); } finally { busy(); }
 }
 const route = fs => { fs = [...fs]; if (fs.some(f => MODEL_EXT.test(f.name))) return importModel(fs); const im = fs.filter(f => IMAGE_EXT.test(f.name)), vd = fs.filter(f => VIDEO_EXT.test(f.name)); if (im.length || vd.length) return (async () => { if (im.length) await importImages(im); if (vd.length) await importVideos(vd); })(); const pj = fs.find(f => /\.json$/i.test(f.name)); if (pj) { HOST?.archOther?.(); return openProject(pj); } toast(fs.some(f => /\.(rvt|rfa|skp|dwg)$/i.test(f.name)) ? 'App không đọc trực tiếp file này. Hãy xuất sang IFC hoặc FBX rồi nhập lại.' : 'Định dạng chưa hỗ trợ. Dùng IFC, FBX, GLB, OBJ hoặc ảnh JPG, PNG, WebP.'); };
@@ -552,9 +561,9 @@ function rlForm(o) {
   return `<div class="rl3">${S('kind', 'Loại công trình', KINDS)}${S('trees', 'Cây xanh', LEVELS)}${S('cars', 'Xe', LEVELS)}${S('people', 'Người', LEVELS)}</div>` + S('ref', 'Ảnh gửi lên Flow', { 0: 'Góc đầu tiên: chỉ gửi ảnh render', 1: 'Các góc sau: thêm ảnh thật đã làm xong' }) + `<label>Màu và chữ trên biển hiệu (không bắt buộc)<input type="text" data-rl="note" value="${esc(o.note)}" placeholder="Ví dụ: chữ ABC xanh dương, tường xám nhạt"></label>`;
 }
 function rlSet(e) { // đổi lựa chọn thì soạn lại câu lệnh
-  const k = e.target.dataset.rl; if (!k) return null; const o = { ...rlO(), [k]: /kind|note/.test(k) ? e.target.value : +e.target.value }; P.real = o; try { localStorage.setItem('dv-that', JSON.stringify({ ...o, note: '', ref: 0 })); } catch { } rlTxt.clear(); return realPrompt(o);
+  const k = e.target.dataset.rl; if (!k) return null; const o = { ...rlO(), [k]: /kind|note/.test(k) ? e.target.value : +e.target.value }; P.real = o; try { localStorage.setItem('dv-that', JSON.stringify({ ...o, note: '', ref: 0 })); } catch { } rlTxt.clear(); return flStep === 'cars' && $('rl').hidden ? carPrompt(o) : realPrompt(o);
 }
-$('panel').addEventListener('input', e => { if (e.target.id === 'rl_text') rlTxt.set(P.clips[sel].uid, e.target.value); const s = rlSet(e); if (s != null) $('rl_text').value = s; });
+$('panel').addEventListener('input', e => { if (e.target.id === 'rl_text' && flStep === 'real') rlTxt.set(P.clips[sel].uid, e.target.value); const s = rlSet(e); if (s != null) $('rl_text').value = s; });
 $('panel').addEventListener('change', e => { if (e.target.id === 'fl_step') { flStep = e.target.value; panel(); } if (e.target.dataset.rl === 'ref') panel(); });
 function rlOpen() {
   pause(); const o = rlO();

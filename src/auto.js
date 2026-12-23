@@ -1,5 +1,6 @@
 import { FilesetResolver, ObjectDetector, InteractiveSegmenter } from '@mediapipe/tasks-vision';
-import { analysis } from './alive.js';
+import { analysis, horizon } from './alive.js';
+export const runs = (bmp, found) => findRuns(analysis(bmp), found, horizon(bmp));
 // Tự tìm cây, bóng cây và xe trong ảnh. Toạ độ trả về 0..1 như marks của alive.js.
 const blur = (a, w, h, r) => { const S = new Float64Array((w + 1) * (h + 1)); for (let y = 0; y < h; y++) for (let x = 0, s = 0; x < w; x++) { s += a[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + s; } const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1); o[y * w + x] = (S[y1 * (w + 1) + x1] - S[y0 * (w + 1) + x1] - S[y1 * (w + 1) + x0] + S[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0)); } return o; };
 const small = an => { // thu còn 800 điểm ngang
@@ -21,11 +22,11 @@ export function findTrees(an, cars = []) {
 /* ---------- xe: tìm bằng mô hình nhỏ chạy trong máy, tách thân bằng điểm chạm: hướng chạy do người dùng kéo ---------- */
 function detect(D, bmp) { // D: ObjectDetector. Quét cả ảnh rồi từng ô để thấy xe nhỏ
   const W = bmp.width, H = bmp.height, B = [], cv = document.createElement('canvas'); cv.width = cv.height = 640; const g = cv.getContext('2d', { willReadFrequently: true });
-  for (const n of [1, 2, 3.2]) { const w = W / n, nx = Math.ceil((W - w) / (w * .7)) + 1, ny = Math.max(1, Math.ceil((H - w) / (w * .7)) + 1); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+  for (const n of W > 1500 ? [1, 2, 3.2, 5] : [1, 2, 3.2]) { const w = W / n, nx = Math.ceil((W - w) / (w * .7)) + 1, ny = Math.max(1, Math.ceil((H - w) / (w * .7)) + 1); for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
     const x = nx > 1 ? (W - w) * i / (nx - 1) : 0, y = ny > 1 ? (H - w) * j / (ny - 1) : 0, s = w / 640; g.fillRect(0, 0, 640, 640); g.drawImage(bmp, x, y, w, w, 0, 0, 640, 640);
-    for (const d of D.detect(cv).detections) { const c = d.categories[0], q = d.boundingBox; if (!/^(car|truck|bus)$/.test(c.categoryName)) continue; const cut = q.originX < 3 && x > 1 || q.originY < 3 && y > 1 || q.originX + q.width > 637 && x + w < W - 1 || q.originY + q.height > 637 && y + w < H - 1; B.push([(x + q.originX * s) / W, (y + q.originY * s) / H, q.width * s / W, q.height * s / H, c.score, c.categoryName, cut]); }
+    for (const d of D.detect(cv).detections) { const c = d.categories[0], q = d.boundingBox; if (!/^(car|truck|bus)$/.test(c.categoryName) || n === 5 && c.score < .4) continue; const cut = q.originX < 3 && x > 1 || q.originY < 3 && y > 1 || q.originX + q.width > 637 && x + w < W - 1 || q.originY + q.height > 637 && y + w < H - 1; B.push([(x + q.originX * s) / W, (y + q.originY * s) / H, q.width * s / W, q.height * s / H, c.score, c.categoryName, cut]); }
   } }
-  B.sort((a, b) => (a[6] - b[6]) || b[4] - a[4]); const K = []; for (const a of B) if (a[2] > .012 && !K.some(b => { const I = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return I / Math.min(a[2] * a[3], b[2] * b[3]) > .5; })) K.push(a); return K;
+  B.sort((a, b) => (a[6] - b[6]) || b[4] - a[4]); const K = []; for (const a of B) if (a[2] > .007 && !K.some(b => { const I = Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])); return I / Math.min(a[2] * a[3], b[2] * b[3]) > .5; })) K.push(a); return K;
 }
 const hull = P => { P = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]); const c = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = L => { const o = []; for (const p of L) { while (o.length > 1 && c(o.at(-2), o.at(-1), p) <= 0) o.pop(); o.push(p); } o.pop(); return o; }; return [...half(P), ...half(P.reverse())]; };
 const outline = (M, w, h, n = 40) => { // viền ngoài của mảng lớn nhất, lấy n điểm quanh tâm theo góc
@@ -56,11 +57,37 @@ export function findShades(an, trees, cars = []) { // bóng cây trên mặt đ�
   return out;
 }
 
+/* ---------- đường xe chạy: chỉ nhận khi trước mặt là mặt đường trống, đủ rộng; không chắc thì để xe đứng yên ---------- */
+const boxOf = P => { const X = P.map(p => p[0]), Y = P.map(p => p[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+export function findRuns(an, found, hz, dbg) {
+  const { w, h, R, G, B } = small(an), N = w * h, L = R.map((r, i) => r * .3 + G[i] * .59 + B[i] * .11), gray = new Uint8Array(N), H = (hz ?? 0) * h, out = []; for (let i = 0; i < N; i++) { const V = Math.max(R[i], G[i], B[i]), v = V - Math.min(R[i], G[i], B[i]); gray[i] = v < 16 + V * .11 && G[i] - (R[i] + B[i]) / 2 < 7 ? 1 : 0; }
+  const own = new Int8Array(N); found.forEach((f, n) => { const [x0, y0, x1, y1] = boxOf(f.b).map((v, i) => v * (i % 2 ? h : w)); for (let y = Math.max(0, y0 | 0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(w, x1); x++) own[y * w + x] = n + 1; });
+  found.forEach((f, n) => {
+    const [bx0, by0, bx1, by1] = boxOf(f.b), P = f.b.map(([x, y]) => [x * w, y * h]), cx = (bx0 + bx1) / 2 * w, cy = (by0 * .35 + by1 * .65) * h, bw = (bx1 - bx0) * w, bh = (by1 - by0) * h, no = r => dbg && dbg.push([n, r]); if (cy < H + 8 || bw > w * .3) return no('gan qua');
+    // hướng và cỡ thân xe
+    let xx = 0, yy = 0, xy = 0; const mx = P.reduce((a, p) => a + p[0], 0) / P.length, my = P.reduce((a, p) => a + p[1], 0) / P.length; for (const [x, y] of P) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); } const ax = Math.atan2(2 * xy, xx - yy) / 2, rt = Math.sqrt((xx - yy) ** 2 + 4 * xy * xy), el = Math.sqrt((xx + yy + rt) / Math.max(1e-6, xx + yy - rt)), wid = Math.min(bw, bh * 1.2), len = Math.hypot(bw, bh) * .9;
+    const ring = []; for (let y = Math.max(0, cy - bh * .6 | 0); y < Math.min(h, cy + bh * 1.6); y++) for (let x = Math.max(0, cx - bw * 1.3 | 0); x < Math.min(w, cx + bw * 1.3); x++) { const i = y * w + x; if (!own[i] && gray[i] && L[i] > 45) ring.push(L[i]); } if (ring.length < bw * bh * .5) return no('quanh xe khong phai duong'); ring.sort((a, b) => a - b); const ref = ring[ring.length >> 1]; if (ref > 172) return no('nen sang nhu mai'); const q1 = ring[ring.length * .2 | 0], tol = Math.min(34, Math.max(16, (ref - q1) * 1.6));
+    const road = (x, y) => { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= w || y >= h) return -1; const i = y * w + x, o = own[i]; if (o) return o === n + 1 ? 1 : -2; return gray[i] && L[i] < ref + tol && L[i] > 16 ? 1 : 0; }, scl = y => Math.min(3, Math.max(.25, (y - H) / Math.max(4, cy - H)));
+    // quãng trống theo một hướng, tính bằng chiều dài xe; ra khỏi khung hình thì coi như chạy hết
+    const go = (a, sx = cx, sy = cy, k = 1) => { const ux = Math.cos(a), uy = Math.sin(a), step = Math.max(1.5, len * .12), half = wid * .5 * k; let d = 0, bad = 0, last = 0, edge = false; for (let m = 0; m < 220; m++) { const x = sx + ux * d, y = sy + uy * d, z = scl(y); if (y < H + 5) break; if (x < 0 || y < 0 || x >= w || y >= h) { edge = true; break; } let g = 0, c = 0, hit = 0; for (let j = -3; j <= 3; j++) { const v = road(x - uy * half * z * j / 3, y + ux * half * z * j / 3 * .8); if (v === -2) hit = 1; if (v >= 0) { c++; g += v; } } if (hit) break; if (c && g / c < .7) { bad += step * z; if (bad > len * .45 * z) break; } else { bad = Math.max(0, bad - step * z * .5); last = d; } d += step * z; if (d > len * 14) break; } return { d: last, edge: edge && bad <= len * .3 }; };
+    let best = null; for (let j = 0; j < 72; j++) { const a = j / 72 * Math.PI, off = Math.abs(((a - ax) % Math.PI + Math.PI * 1.5) % Math.PI - Math.PI / 2), F = go(a), Q = go(a + Math.PI); if (el > 1.35 && off > .8) continue; const sc = (Math.min(F.d, len * 10) + Math.min(Q.d, len * 10)) / len * (1 - off * .25); if (!best || sc > best.sc) best = { sc, a, F, Q, off }; }
+    if (!best || best.sc < 6.5) return no('duong ngan ' + best?.sc.toFixed(1) + ' el' + el.toFixed(1));
+    // xe đỗ: có xe khác nằm sát bên cạnh
+    const ux = Math.cos(best.a), uy = Math.sin(best.a); if (found.some((o, m) => { if (m === n) return false; const b = boxOf(o.b), dx = (b[0] + b[2]) / 2 * w - mx, dy = (b[1] + b[3]) / 2 * h - my, al = Math.abs(dx * ux + dy * uy), ac = Math.abs(-dx * uy + dy * ux); return al < len * .8 && ac < wid * 2.4; })) return no('do canh xe khac');
+    // đi bên phải: bên trái xe còn nhiều mặt đường hơn bên phải
+    const side = s => { let t = 0; for (const k of [-1.5, -.75, 0, .75, 1.5]) { const x = cx + ux * len * k, y = cy + uy * len * k; let d = wid * .5, miss = 0; for (; d < wid * 6; d += 1) { const v = road(x - uy * d * s, y + ux * d * s); if (v < 1) { if (++miss > 4) break; } else miss = 0; } t += Math.min(d, wid * 6); } return t / 5 / wid; }, sr = side(1), sl = side(-1); // trục y hướng xuống nên +1 là bên phải khi đi theo a
+    if (sr + sl > 9) return no('san rong ' + (sr + sl).toFixed(1)); let fw = sl - sr; if (Math.abs(fw) < .35) return no('khong ro lan ' + fw.toFixed(2)); const a = fw > 0 ? best.a : best.a + Math.PI, W = fw > 0 ? best.F : best.Q; if (W.d < len * 1.8 && !W.edge) return no('truoc mat ngan'); const D = W.edge ? W.d + len * .9 : Math.min(W.d - len * .5, len * 9); if (D < len * 1.2) return no('truoc mat ngan');
+    const to = [0, 0]; const c0 = boxOf(f.p), x = (c0[0] + c0[2]) / 2, y = (c0[1] + c0[3]) / 2; to[0] = x + Math.cos(a) * D / w; to[1] = y + Math.sin(a) * D / h; const s = hz == null || y - hz < .02 ? 1 : Math.min(3, Math.max(.3, (to[1] - hz) / (y - hz))), r4 = v => Math.round(v * 1e4) / 1e4;
+    out.push({ p: f.p, b: f.b, to: to.map(r4), s: Math.round(s * 100) / 100, sec: Math.min(12, Math.max(7.5, Math.round(D / len / Math.sqrt(s) / 1.5 * 2) / 2)), back: 0, auto: 1 }); no(`CHAY sc${best.sc.toFixed(1)} trai${sl.toFixed(1)} phai${sr.toFixed(1)}`);
+  });
+  return out.sort((a, b) => (boxOf(b.b)[2] - boxOf(b.b)[0]) - (boxOf(a.b)[2] - boxOf(a.b)[0])).slice(0, 6);
+}
+
 let ai; // bộ nhận diện nén sẵn trong app, chỉ mở khi cần
 const unpack = async id => { const b = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 const engine = () => ai ||= (async () => { const [w, j, d, s] = await Promise.all(['ai_wasm', 'ai_js', 'ai_xe', 'ai_vien'].map(unpack)), url = (b, type) => URL.createObjectURL(new Blob([b], { type })), F = { wasmLoaderPath: url(j, 'text/javascript'), wasmBinaryPath: url(w, 'application/wasm') }, o = b => ({ modelAssetBuffer: new Uint8Array(b), delegate: 'CPU' });
   return { D: await ObjectDetector.createFromOptions(F, { baseOptions: o(d), scoreThreshold: .3, maxResults: 40, runningMode: 'IMAGE' }), S: await InteractiveSegmenter.createFromOptions(F, { baseOptions: o(s), outputConfidenceMasks: true, outputCategoryMask: false }) }; })().catch(e => { ai = null; throw e; });
 export async function scan(bmp) { // → { trees, shades, found: [{ p, b }] }. Không mở được bộ nhận diện thì vẫn có cây
   const an = analysis(bmp); let K = [], found = [], fail = ''; try { const { D, S } = await engine(); K = detect(D, bmp); found = K.map(k => body(S, bmp, k)).filter(Boolean); } catch (e) { fail = e?.message || String(e); console.warn('nhận diện xe', e); }
-  const trees = findTrees(an, K); return { trees, shades: findShades(an, trees, K), found, fail };
+  const trees = findTrees(an, K); return { trees, shades: findShades(an, trees, K), found, cars: findRuns(an, found, horizon(bmp)), fail };
 }
