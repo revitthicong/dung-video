@@ -15,6 +15,10 @@ const need3D = async () => { if (E) return; E = await import('./engine.js'); E.r
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 // Chạy trong tab "Video kiến trúc" của app Dựng video thi công: lưu bằng hộp thoại Windows của app đó
 const HOST = (() => { try { const p = window.parent; return p !== window && typeof p.setArchVideo === 'function' && typeof p.saveFile === 'function' ? p : null; } catch { return null; } })();
+async function openFlow() { // trong app thi công (cửa sổ Edge) thì nhờ app mở bằng Google Chrome
+  const u = 'https://labs.google/fx/tools/flow'; if (HOST && typeof HOST.api === 'function') try { if ((await HOST.api('/api/openweb', { u }))?.ok) return true; } catch { }
+  return open(u, '_blank');
+}
 const ICON = {
   folder: 'M3 19V6h6l2 2h10v11zM3 11h18', close: 'M6 6l12 12M18 6L6 18', reload: 'M20 5v5h-5M20 10a8 8 0 10 0 5',
   shade: 'M9 12a4 4 0 110-8 4 4 0 010 8M9 12v5M7 17l13 3M13 20h7M15 17h5', car: 'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2M17 16v2', leaf: 'M5 19c0-9 5-14 15-14 0 10-5 15-14 14M5 21c1-6 4-9 9-11', check: 'M5 13l4 4L19 7',
@@ -394,7 +398,7 @@ $('panel').addEventListener('click', e => {
   if (b.id === 'pickS') $('fStill').click(); if (b.id === 'pickV') $('fClip').click();
   if (b.id === 'goF') (async () => {
     let ok = true; try { await navigator.clipboard.writeText(aiBoxT().value); } catch { aiBoxT().select(); ok = document.execCommand('copy'); }
-    const n = `${fname()}-canh-${sel + 1}.jpg`; download(await aiFrame(c), n); const w = open('https://labs.google/fx/tools/flow', '_blank');
+    const n = `${fname()}-canh-${sel + 1}.jpg`; download(await aiFrame(c), n); const w = await openFlow();
     toast((ok ? 'Đã sao chép câu lệnh' : 'Chưa sao chép được câu lệnh, hãy bấm Chép câu lệnh') + ` và tải ${n}.` + (w || /Electron/.test(navigator.userAgent) ? '' : ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'));
   })();
   if (b.id === 'dlS') aiFrame(c).then(x => download(x, `${fname()}-canh-${sel + 1}.jpg`)); // đã cắt đúng tỉ lệ phim
@@ -557,7 +561,7 @@ $('rlX').innerHTML = $('fdX').innerHTML || ic('x'); $('rlX').setAttribute('aria-
 $('rlB').oninput = e => { const s = rlSet(e); if (s != null) $('rlP').value = s; };
 $('rlB').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; let ok = true; try { await navigator.clipboard.writeText($('rlP').value); } catch { $('rlP').select(); ok = document.execCommand('copy'); } let m = ok ? 'Đã sao chép câu lệnh.' : 'Chưa sao chép được, hãy chọn chữ trong ô rồi bấm Ctrl+C.';
-  if (b.id === 'rlF') { if (!open('https://labs.google/fx/tools/flow', '_blank') && !/Electron/.test(navigator.userAgent)) m += ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'; } toast(m);
+  if (b.id === 'rlF') { if (!await openFlow() && !/Electron/.test(navigator.userAgent)) m += ' Trình duyệt chặn mở tab mới, hãy tự mở labs.google/flow.'; } toast(m);
 };
 
 /* ---------- lưu / mở ---------- */
