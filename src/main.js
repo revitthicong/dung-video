@@ -6,7 +6,7 @@ import { realPrompt, carPrompt, REAL, KINDS, LEVELS } from './that.js';
 import * as K from './kling.js';
 import { paint, gpu, skyShare, broken, forget, horizon, inCar } from './alive.js';
 import { sketch, alike, detail, pair } from './folders.js';
-import { scan } from './auto.js'; import { runRoads, band } from './roads.js';
+import { scan } from './auto.js'; import { runRoads, band } from './roads.js'; import { TRANS, INTRO, STYLE, mix, isMix, intro, warm } from './trans.js';
 import { MOVES, viewAt, autoClips } from './camera.js';
 import { loadModel, sampleModel, MODEL_EXT, IMAGE_EXT } from './loaders.js';
 
@@ -62,6 +62,12 @@ const marksOf = c => P.alive?.[c.img] || {};
 // kiểu chuyển cảnh: cùng một ảnh thì máy quay bay thẳng sang khung mới, khác ảnh thì quét mềm
 const transOf = i => { const c = P.clips[i], p = P.clips[i - 1], k = c?.trans; if (!p || !k || k === 'fade') return 'fade'; const same = c.type === 'image' && p.type === 'image' && c.img && c.img === p.img && c.fit !== 'contain' && p.fit !== 'contain' && !!c.live === !!p.live; return k !== 'auto' ? k : same ? 'glide' : 'dip'; };
 const flowTime = (c, l) => { let i = P.clips.indexOf(c), t = l; while (i > 0 && transOf(i) === 'glide') t += P.clips[--i].dur; return [t, P.clips[Math.max(0, i)].dur / 2]; }; // bay liền mạch thì mây, lá, xe cũng chạy tiếp
+function restyle(k) { // áp kiểu phim; bấm nhiều lần không làm thời lượng cộng dồn
+  const s = STYLE[k]; let n = 0; const seen = new Set(); P.vstyle = k; P.grade = s.grade; P.bars = s.bars || 0;
+  P.clips.forEach((c, i) => { const p = P.clips[i - 1], same = p && p.type === 'image' && c.type === 'image' && c.img === p.img;
+    if (c.type === 'image') { const d = c.durS === c.dur ? c.dur0 : c.dur; c.dur0 = d; c.dur = c.durS = Math.max(2.5, Math.round(d * s.k * 2) / 2); c.intro = s.intro && !seen.has(c.img) && c.dur >= 4 ? s.intro : ''; seen.add(c.img); }
+    if (i) { c.trans = same ? s.same : s.t[n++ % s.t.length]; c.fade = Math.min(c.dur / 2, s.fade); } });
+}
 const soft = u => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (6 * u - 15) + 10); };
 let push = 1; // phóng nhẹ thêm lúc chuyển cảnh
 function put(g, W, H, c, l, a, x, y, w, h) { // ảnh tĩnh đi qua card đồ hoạ để phóng nét hơn; clip video vẽ thẳng
@@ -74,7 +80,7 @@ function drawImageClip(g, W, H, c, l, a = A.get(c.img)?.bmp) {
   if (c.fit === 'contain') { const cover = Math.max(W / a.width, H / a.height); g.save(); g.filter = `blur(${Math.round(H / 28)}px) brightness(.55)`; const w = a.width * cover * 1.15, h = a.height * cover * 1.15; g.drawImage(a, (W - w) / 2, (H - h) / 2, w, h); g.restore(); }
   let [x, y, w, h] = boxOf(W, H, c, l, a); const g2 = glideOf(W, H, c, l, a); if (g2) [x, y, w, h] = g2;
   if (push !== 1) { x = W / 2 - (W / 2 - x) * push; y = H / 2 - (H / 2 - y) * push; w *= push; h *= push; }
-  put(g, W, H, c, l, a, x, y, w, h);
+  put(g, W, H, c, l, a, x, y, w, h); if (c.intro && c.type === 'image' && l >= 0 && transOf(P.clips.indexOf(c)) !== 'glide') intro(g, W, H, c.intro, a, x, y, w, h, l, c.dur);
 }
 // Các cảnh liền nhau cùng một ảnh gộp thành một cú máy: đi từ khung đầu tới khung cuối, tốc độ đều, không dừng ở chỗ nối
 function glideOf(W, H, c, l, a) {
@@ -96,7 +102,7 @@ const FONT = 'BVP,BVPV,"Segoe UI",sans-serif';
 function wrap(g, s, max) { const out = []; let l = ''; for (const w of s.split(/\s+/)) { const t = l ? l + ' ' + w : w; if (l && g.measureText(t).width > max) { out.push(l); l = w; } else l = t; } if (l) out.push(l); return out; }
 function caption(g, W, H, c, l) {
   if (!c.title && !c.sub) return; const a = Math.min(1, Math.max(0, (l - 0.4) / 0.7)) * Math.min(1, Math.max(0, (c.dur - l) / 0.5)); if (a <= 0) return;
-  const S = Math.min(W, H) / 1080, big = c.style === 'center', fs = (big ? 92 : 58) * S, f2 = (big ? 38 : 32) * S, m = 72 * S, ease = (1 - (1 - a) ** 3), mw = W - 2 * m;
+  const S = Math.min(W, H) / 1080, big = c.style === 'center'; if (!big) H -= barH(W, H); const fs = (big ? 92 : 58) * S, f2 = (big ? 38 : 32) * S, m = 72 * S, ease = (1 - (1 - a) ** 3), mw = W - 2 * m;
   g.save(); g.globalAlpha = a; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = big ? 'center' : 'left';
   g.font = `700 ${fs}px ${FONT}`; const L = c.title ? wrap(g, c.title, mw) : []; g.font = `400 ${f2}px ${FONT}`; const L2 = c.sub ? wrap(g, c.sub, mw) : [];
   const h = L.length * fs * 1.15 + L2.length * f2 * 1.4; let y = big ? (H - h) / 2 : H - m - h; const x = big ? W / 2 : m + (1 - ease) * -30 * S;
@@ -122,14 +128,16 @@ function frame(g, W, H, t, model) {
   const tr = i > 0 && l < f && transOf(i); if (tr === 'glide') drawClip(g, W, H, c, l, model);
   else if (tr === 'cut') drawClip(g, W, H, c, l, model);
   else if (tr === 'dip') { const u = l / f, p = P.clips[i - 1]; if (u < .5) drawClip(g, W, H, p, p.dur + l, model); else drawClip(g, W, H, c, l, model); g.globalAlpha = u < .46 ? soft(u / .46) : u > .54 ? 1 - soft((u - .54) / .46) : 1; g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } // tối nhẹ rồi sáng ở góc mới, hai công trình không chồng lên nhau
+  else if (isMix(tr)) { const p = P.clips[i - 1]; for (const k of [fadeCv, oldCv]) if (k.width !== W || k.height !== H) { k.width = W; k.height = H; } fg.imageSmoothingQuality = og.imageSmoothingQuality = 'high'; drawClip(og, W, H, p, p.dur + l, model); drawClip(fg, W, H, c, l, model); mix(g, W, H, oldCv, fadeCv, l / f, tr); }
   else if (tr) { const p = P.clips[i - 1], wipe = tr === 'wipe', e = soft(l / f); if (wipe) push = 1 + .05 * e * e; drawClip(g, W, H, p, p.dur + l, model); push = 1; if (!wipe) g.globalAlpha = l / f; if (fadeCv.width !== W || fadeCv.height !== H) { fadeCv.width = W; fadeCv.height = H; } fg.imageSmoothingQuality = 'high'; if (wipe) push = 1 + .06 * (1 - e) ** 2; drawClip(fg, W, H, c, l, model); push = 1;
     if (wipe) { const b = .45, X = -b + (1 + 2 * b) * e, gr = fg.createLinearGradient((X - b) * W, 0, (X + b) * W, H * .12); for (let n = 0; n <= 8; n++) gr.addColorStop(n / 8, `rgba(0,0,0,${1 - soft(n / 8)})`); fg.globalCompositeOperation = 'destination-in'; fg.fillStyle = gr; fg.fillRect(0, 0, W, H); fg.globalCompositeOperation = 'source-over'; }
     g.drawImage(fadeCv, 0, 0); g.globalAlpha = 1; }
   else drawClip(g, W, H, c, l, model);
-  const lg = P.logo && A.get(P.logo)?.bmp; if (lg) { const S = Math.min(W, H), s = Math.min(S * 0.2 / lg.width, S * 0.1 / lg.height); g.globalAlpha = 0.95; g.drawImage(lg, W - lg.width * s - S * 0.045, S * 0.045, lg.width * s, lg.height * s); g.globalAlpha = 1; }
+  const bar = barH(W, H); if (bar) { g.fillStyle = '#000'; g.fillRect(0, 0, W, bar); g.fillRect(0, H - bar, W, bar); }
+  const lg = P.logo && A.get(P.logo)?.bmp; if (lg) { const S = Math.min(W, H), s = Math.min(S * 0.2 / lg.width, S * 0.1 / lg.height); g.globalAlpha = 0.95; g.drawImage(lg, W - lg.width * s - S * 0.045, S * 0.045 + bar, lg.width * s, lg.height * s); g.globalAlpha = 1; }
   const k = Math.max(1 - t / 0.5, 1 - (D - t) / (P.grade ? 1.4 : 0.7), 0); if (k > 0 && (playing || exporting)) { g.fillStyle = `rgba(0,0,0,${Math.min(1, k)})`; g.fillRect(0, 0, W, H); }
 }
-const fadeCv = document.createElement('canvas'), fg = fadeCv.getContext('2d');
+const fadeCv = document.createElement('canvas'), fg = fadeCv.getContext('2d'), oldCv = document.createElement('canvas'), og = oldCv.getContext('2d'), barH = (W, H) => P.bars && W > H ? Math.max(0, Math.round((H - W / 2.2) / 2)) : 0;
 
 /* ---------- khoanh tán cây ---------- */
 let carOpen = null, marking = false, ring = null, loopP = null, carP = null, bodyP = null, tip = null, auto1 = false, roadP = null; // marking = 'tree' | 'car'; ring = vòng đang kéo; loopP = nét đang vẽ quanh xe; carP = xe chờ kéo hướng chạy
@@ -361,7 +369,7 @@ function panel() {
         else { if (c.move !== 'still') h += rng('c_amount', 'Độ mạnh chuyển động', 0.2, 3, 0.1, c.amount); h += `<p>Kéo chuột trên khung hình để chọn góc nhìn khác.</p>`; }
         h += rng('c_fov', 'Góc ống kính', 20, 85, 1, fovOf(c), '°') + selF('c_effect', 'Hiệu ứng', { none: 'Không', build: 'Công trình mọc dần từ dưới lên' }, c.effect);
       } else h += selF('c_move', 'Chuyển động', IMGMOVE, c.move) + (c.move === 'frame' ? [['from', 'Khung đầu'], ['to', 'Khung cuối']].map(([k, t]) => rng('c_' + k + '0', t + ': ngang', 0, 1, 0.01, c[k][0]) + rng('c_' + k + '1', t + ': dọc', 0, 1, 0.01, c[k][1]) + rng('c_' + k + '2', t + ': bề rộng', 0.3, 1, 0.01, c[k][2])).join('') : rng('c_amount', 'Độ mạnh chuyển động', 0.2, 3, 0.1, c.amount)) + (c.type === 'video' ? rng('c_speed', 'Tốc độ clip', 0.25, 2, 0.05, c.speed || 1, '×') + rng('c_in', 'Bắt đầu từ giây', 0, Math.max(0, Math.floor(((A.get(c.img)?.len || 1) - 0.5) * 10) / 10), 0.1, c.in || 0, ' giây') : '') + selF('c_fit', 'Khi ảnh lệch tỉ lệ khung', { cover: 'Cắt cho đầy khung', contain: 'Giữ trọn ảnh, nền mờ' }, c.fit);
-      h += rng('c_dur', 'Thời lượng', 1, 30, 0.5, c.dur, ' giây') + rng('c_fade', 'Thời gian chuyển từ cảnh trước', 0, 3, 0.1, c.fade, ' giây') + (sel ? selF('c_trans', 'Kiểu chuyển cảnh', { fade: 'Hoà mờ', auto: 'Điện ảnh: cùng ảnh thì một cú máy liền, khác ảnh thì tối nhẹ', dip: 'Tối nhẹ rồi sáng lên', cut: 'Cắt thẳng', wipe: 'Quét mềm' }, c.trans || 'fade') : '') + '<hr>' + txt('c_title', 'Dòng chữ chính', c.title) + txt('c_sub', 'Dòng chữ phụ', c.sub) + selF('c_style', 'Vị trí chữ', { lower: 'Góc dưới bên trái', center: 'Lớn, giữa khung hình' }, c.style);
+      h += rng('c_dur', 'Thời lượng', 1, 30, 0.5, c.dur, ' giây') + rng('c_fade', 'Thời gian chuyển từ cảnh trước', 0, 3, 0.1, c.fade, ' giây') + (sel ? selF('c_trans', 'Kiểu chuyển cảnh', TRANS, c.trans || 'fade') + `<div class="row"><button id="trTry">${ic('play')}Xem thử</button><button id="trAll">${ic('copy')}Dùng cho mọi cảnh</button></div>` : '') + (c.type === 'image' ? selF('c_intro', 'Mở cảnh', INTRO, c.intro || '') : '') + '<hr>' + txt('c_title', 'Dòng chữ chính', c.title) + txt('c_sub', 'Dòng chữ phụ', c.sub) + selF('c_style', 'Vị trí chữ', { lower: 'Góc dưới bên trái', center: 'Lớn, giữa khung hình' }, c.style);
     }
     h += `<hr><button id="film">${ic('wand')}Kịch bản phim từ ảnh render</button><p>Tạo 11 cảnh “Một ngày ở công trình”, 60 giây, kèm câu lệnh AI. Thay các cảnh hiện có.</p>`;
     if (hasModel) h += `<hr><button id="autoS">${ic('wand')}Tạo lại kịch bản tự động</button><p>Thay toàn bộ cảnh mô hình bằng 5 góc quay dựng sẵn, giữ lại cảnh hình ảnh.</p>`;
@@ -369,7 +377,7 @@ function panel() {
     bind.ai_text = [v => c.aiText = v]; bind.ai_mode = [v => { c.aiMode = v; delete c.aiText; }, 1]; bind.ai_len = [v => c.aiLen = +v, 1]; bind.ai_end = [v => c.aiEnd = v, 1];
     for (const k of ['move', 'effect', 'fit', 'style']) bind['c_' + k] = [v => { c[k] = v; if (k === 'move' && v === 'path' && !c.views) c.views = [c.view]; if (k === 'move' && v === 'frame') { c.from ||= [0.5, 0.5, 1]; c.to ||= [0.5, 0.5, 0.8]; } }, 1];
     for (const k of ['from', 'to']) for (const i of [0, 1, 2]) bind['c_' + k + i] = [v => c[k][i] = +v];
-    for (const k of ['amount', 'fov', 'dur', 'fade', 'speed', 'in']) bind['c_' + k] = [v => c[k] = +v]; bind.c_trans = [v => c.trans = v, 1]; for (const k of ['title', 'sub']) bind['c_' + k] = [v => c[k] = v];
+    for (const k of ['amount', 'fov', 'dur', 'fade', 'speed', 'in']) bind['c_' + k] = [v => c[k] = +v]; bind.c_trans = [v => c.trans = v, 1]; bind.c_intro = [v => { c.intro = v; warm(A.get(c.img)?.bmp, v); }, 1]; for (const k of ['title', 'sub']) bind['c_' + k] = [v => c[k] = v];
   }
   if (tab === 'light' && !hasModel) h = '<h2>Ánh sáng và bối cảnh</h2><p>Phần này dành cho cảnh mô hình 3D. Nhập mô hình để chỉnh nắng, bầu trời và mặt đất.</p>';
   else if (tab === 'light') {
@@ -385,9 +393,9 @@ function panel() {
       const set = x => { P.mats[s.key] = { ...(P.mats[s.key] || {}), ...x }; }; bind['mc' + i] = [v => set({ color: v })]; bind['mk' + i] = [v => set({ kind: v }), 1]; });
   }
   if (tab === 'out') {
-    const cd = gpu(); h = (cd.soft ? '<p role="status"><b>App đang chạy bằng CPU nên sẽ chậm.</b> Hãy cập nhật driver card đồ hoạ rồi khởi động lại máy.</p>' : `<p>Card đồ hoạ đang dùng: <b id="gpu">${esc(cd.name)}</b></p>`) + '<h2>Khung hình</h2>' + selF('ratio', 'Tỉ lệ', { '16:9': 'Ngang 16:9 (YouTube, trình chiếu)', '9:16': 'Dọc 9:16 (TikTok, Reels)', '1:1': 'Vuông 1:1', '4:5': 'Dọc 4:5 (Facebook)' }, P.ratio) + selF('height', 'Độ phân giải', { 720: 'HD 720p', 1080: 'Full HD 1080p', 1440: '2K 1440p' }, P.height) + selF('fps', 'Số khung hình mỗi giây', { 24: '24 (điện ảnh)', 30: '30', 60: '60 (rất mượt)' }, P.fps) + selF('quality', 'Chất lượng dựng hình', { 1: 'Nháp, xuất nhanh', 12: 'Khá', 24: 'Đẹp', 64: 'Rất đẹp, xuất lâu' }, P.quality)
+    const cd = gpu(); h = (cd.soft ? '<p role="status"><b>App đang chạy bằng CPU nên sẽ chậm.</b> Hãy cập nhật driver card đồ hoạ rồi khởi động lại máy.</p>' : `<p>Card đồ hoạ đang dùng: <b id="gpu">${esc(cd.name)}</b></p>`) + '<h2>Kiểu phim</h2>' + selF('vstyle', 'Chọn một kiểu cho cả phim', Object.fromEntries(Object.entries(STYLE).map(([k, s]) => [k, s.n])), P.vstyle || 'em') + `<button id="stGo" class="go">${ic('film')}Áp dụng kiểu này</button><label class="ck"><input type="checkbox" id="bars" ${P.bars ? 'checked' : ''}>Khung điện ảnh (hai dải đen trên dưới)</label><p>Đổi chuyển cảnh, nhịp phim và màu cho các cảnh. Chữ, xe và cây giữ nguyên. Không ưng thì bấm Hoàn tác.</p><hr>` + '<h2>Khung hình</h2>' + selF('ratio', 'Tỉ lệ', { '16:9': 'Ngang 16:9 (YouTube, trình chiếu)', '9:16': 'Dọc 9:16 (TikTok, Reels)', '1:1': 'Vuông 1:1', '4:5': 'Dọc 4:5 (Facebook)' }, P.ratio) + selF('height', 'Độ phân giải', { 720: 'HD 720p', 1080: 'Full HD 1080p', 1440: '2K 1440p' }, P.height) + selF('fps', 'Số khung hình mỗi giây', { 24: '24 (điện ảnh)', 30: '30', 60: '60 (rất mượt)' }, P.fps) + selF('quality', 'Chất lượng dựng hình', { 1: 'Nháp, xuất nhanh', 12: 'Khá', 24: 'Đẹp', 64: 'Rất đẹp, xuất lâu' }, P.quality)
       + rng('grade', 'Màu điện ảnh cho cảnh ảnh', 0, 1, 0.05, P.grade || 0) + `<button id="best">${ic('film')}Đặt chất lượng cao nhất</button><p>Đặt 1080p, 60 khung hình mỗi giây, màu điện ảnh và chuyển cảnh điện ảnh cho cả phim. Xuất sẽ lâu hơn.</p>` + `<hr><h2>Nhạc nền</h2>${P.music ? `<p>${esc(A.get(P.music)?.name || '')}</p>` + rng('volume', 'Âm lượng', 0, 1, 0.05, P.volume) : '<p>Chưa có nhạc. Nhạc tự lặp và nhỏ dần ở cuối video.</p>'}<div class="row"><button id="pickM">${ic('music')}Chọn nhạc</button>${P.music ? '<button id="rmM">Bỏ nhạc</button>' : ''}</div><hr><h2>Logo</h2><p>Hiện ở góc trên bên phải suốt video.</p><div class="row"><button id="pickL">${ic('image')}Chọn logo</button>${P.logo ? '<button id="rmL">Bỏ logo</button>' : ''}</div>`;
-    bind.ratio = [v => { // lùi hoặc tiến camera để công trình vẫn vừa khung mới
+    bind.vstyle = [v => P.vstyle = v]; bind.bars = [v => P.bars = v ? 1 : 0]; bind.ratio = [v => { // lùi hoặc tiến camera để công trình vẫn vừa khung mới
       const fit = () => { const f = THREE.MathUtils.degToRad(45), h = 2 * Math.atan(Math.tan(f / 2) * ratio()); return 1 / Math.sin(Math.min(f, h) / 2); }, a = fit(); P.ratio = v; const k = fit() / a;
       const sc = w => ({ t: w.t, p: w.p.map((x, i) => w.t[i] + (x - w.t[i]) * k) }); for (const c of P.clips) if (c.type === 'model') { c.view = sc(c.view); if (c.views) c.views = c.views.map(sc); } }, 1]; for (const k of ['height', 'fps', 'quality', 'volume', 'grade']) bind[k] = [v => P[k] = +v];
   }
@@ -401,7 +409,10 @@ $('panel').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const c = P.clips[sel];
   if (b.dataset.go) { const vs = c.views || [c.view], v = vs[+b.dataset.go]; T = startOf(sel) + 0.01; free = false; enterFree(); fcam.position.fromArray(v.p); ctl.target.fromArray(v.t); ctl.update(); touch(); }
   if (b.dataset.rm) edit(() => c.views.splice(+b.dataset.rm, 1));
-  if (b.id === 'best') { edit(() => { P.height = 1080; P.fps = 60; P.quality = 64; P.grade = .6; P.clips.forEach((x, i) => { if (i) { x.trans = 'auto'; x.fade = Math.min(x.dur / 2, .9); } }); }); toast('Đã đặt chất lượng cao nhất cho cả phim. Bấm Hoàn tác nếu muốn quay lại.'); }
+  if (b.id === 'trTry') { const s = startOf(sel); seek(Math.max(0, s - 1)); play(); }
+  if (b.id === 'trAll') { edit(() => P.clips.forEach((x, i) => { if (i) { x.trans = c.trans; x.fade = Math.min(x.dur / 2, c.fade); } })); toast(`Đã dùng “${TRANS[c.trans || 'fade']}” cho mọi cảnh.`); }
+  if (b.id === 'stGo') (async () => { const k = P.vstyle || 'em'; pause(); await busy('Đang áp dụng kiểu phim'); try { edit(() => restyle(k)); for (const x of P.clips) if (x.intro) { warm(A.get(x.img)?.bmp, x.intro); await new Promise(z => setTimeout(z)); } } finally { busy(); } seek(0); play(); toast(`Đã đổi sang kiểu “${STYLE[k].n}”, phim dài ${Math.round(total())} giây.`); })();
+  if (b.id === 'best') { edit(() => { P.height = 1080; P.fps = 60; P.quality = 64; P.grade = .6; if (!P.vstyle || P.vstyle === 'em') P.clips.forEach((x, i) => { if (i) { x.trans = 'auto'; x.fade = Math.min(x.dur / 2, .9); } }); }); toast('Đã đặt chất lượng cao nhất cho cả phim. Bấm Hoàn tác nếu muốn quay lại.'); }
   if (b.id === 'sgOn' || b.id === 'sgAll') (async () => {
     const cs = b.id === 'sgOn' ? [c] : P.clips.filter(x => x.type === 'image' && A.get(x.img)); try { await wake(cs.map(x => ({ ...x, live: true }))); } finally { busy(); }
     edit(() => { for (const x of cs) { x.live = true; if (x !== c) x.liveK = c.liveK; } }); if (b.id === 'sgOn') paint(A.get(c.img).bmp, marksOf(c), 0, 0, 64, 36, 0, 0, 64, 36);
@@ -482,7 +493,7 @@ async function autoFilm() {
       if (i < 2 || i < imgs.length - 1) { const s = i % 2 ? -.03 : .03; cs.push({ ...base, img, from: inside(x - s, y, .66), to: inside(x + s, y, .56), dur: i % 3 === 2 ? 5 : 4 }); }
     });
     const end = cs[0]; cs.push(...P.clips.filter(c => c.type !== 'image'), { ...base, img: imgs[0], from: end.to, to: [.5, .5, 1], dur: 7, title: name, sub, style: 'center' }); await wake(cs); const { o: mk, fail } = await autoMarks(imgs);
-    edit(() => { if (name) P.name = name; P.clips = cs; P.alive = { ...P.alive, ...mk }; P.clips[0].fade = 0; P.grade = .6; sel = 0; tab = 'scene'; }); seek(1);
+    edit(() => { if (name) P.name = name; P.clips = cs; P.alive = { ...P.alive, ...mk }; P.clips[0].fade = 0; P.grade = .6; if (P.vstyle && P.vstyle !== 'em') restyle(P.vstyle); sel = 0; tab = 'scene'; }); seek(1);
     toast(`Đã dựng ${cs.length} cảnh, dài ${Math.round(total())} giây, từ ${imgs.length} ảnh. Mây và cây đã động. Để xe trên đường chạy, kẻ một đường dọc giữa đường ở từng ảnh.${fail ? ' Bộ nhận diện xe không chạy được, hãy khoanh xe ở mục Làm sống ảnh.' : ''}`);
     const G = imgs.filter(id => P.alive?.[id]?.found?.length && !P.alive[id].cars?.length); if (G.length) { guide = { L: G, i: 0 }; guideTo(0); }
   } catch (e) { toast('Không dựng được phim. ' + why(e)); } finally { busy(); }
@@ -596,8 +607,9 @@ $('bSave').onclick = async () => { const st0 = state(), to = await download(proj
 // Tab trong app thi công: app thi công lấy thẳng phim đang mở, xem trước từng khung hình và tự xuất khi cần
 if (HOST) {
   window.dvOpen = b => openProject(b); window.dvDirty = () => dirtyP(); window.dvBlob = () => projBlob(); window.dvSaved = () => saved();
-  window.dvInfo = () => { const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)), [w, h] = dims(); return { n: P.clips.length, name: fname(), dur: Math.max(1, Math.round(total() * P.fps)) / P.fps, w, h, sig: JSON.stringify({ ...P, real: undefined }), busy: exporting, scenes: P.clips.map((c, i) => ({ t: Math.round(startOf(i) * 100) / 100, d: c.dur, title: c.title || '', sub: c.sub || '', need: c.need || '' })), bad: !P.clips.length ? 'chưa có cảnh nào' : !hasModel && P.clips.some(c => c.type === 'model') ? `cần nhập lại file mô hình ${P.model.file}` : miss >= 0 ? `cảnh ${miss + 1} chưa có ảnh` : '' }; };
+  window.dvInfo = () => { const miss = P.clips.findIndex(c => c.type !== 'model' && !A.get(c.img)), [w, h] = dims(); return { n: P.clips.length, name: fname(), title: P.name, dur: Math.max(1, Math.round(total() * P.fps)) / P.fps, w, h, sig: JSON.stringify({ ...P, real: undefined }), busy: exporting, scenes: P.clips.map((c, i) => ({ t: Math.round(startOf(i) * 100) / 100, d: c.dur, title: c.title || '', sub: c.sub || '', need: c.need || '' })), bad: !P.clips.length ? 'chưa có cảnh nào' : !hasModel && P.clips.some(c => c.type === 'model') ? `cần nhập lại file mô hình ${P.model.file}` : miss >= 0 ? `cảnh ${miss + 1} chưa có ảnh` : '' }; };
   window.dvFrame = (g, w, h, t, run) => { const p0 = playing; playing = !!run; try { const q = g ? at(t) : null; syncVideo(q); if (g) { if (hasModel) E.resize(w, h); frame(g, w, h, t, modelFast); } } finally { playing = p0; } touch(); };
+  window.dvName = v => { const o = P.name; edit(() => { for (const x of P.clips) if (x.title && x.title.trim() === o.trim()) x.title = v; P.name = v; }); $('name').value = v; panel(); };
   window.dvExport = say => exportVideo(say); window.dvCancel = () => { cancel = true; };
   const b = $('bExport').cloneNode(false); b.id = 'bToSeq'; b.innerHTML = ic('film') + 'Đưa vào video trình tự'; b.title = 'Chèn phim đang mở vào video trình tự, không cần xuất rồi chọn lại file'; $('bExport').classList.remove('go'); $('bExport').after(b); b.onclick = () => HOST.archLive?.();
 }
